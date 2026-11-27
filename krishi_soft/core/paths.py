@@ -1,0 +1,144 @@
+"""Every path of the app is built here from config.toml (krishi_soft.config)."""
+from __future__ import annotations
+
+import re
+from datetime import date
+from pathlib import Path
+
+from krishi_soft import config
+
+
+def _s():
+    return config.get()
+
+
+def safe_name(name: str) -> str:
+    """A state name usable as a Windows folder name."""
+    return re.sub(r'[<>:"/\\|?*]', "", str(name)).strip()
+
+
+# ---------------------------------------------------------------- top-level folders
+def import_masterlist_dir() -> Path:
+    return _s().folder("import_masterlist")
+
+
+def import_schedules_dir() -> Path:
+    return _s().folder("import_schedules")
+
+
+def artifacts_dir() -> Path:
+    return _s().folder("artifacts")
+
+
+def resources_dir() -> Path:
+    return _s().folder("resources")
+
+
+def app_log_file() -> Path:
+    return _s().folder("logs") / _s().files["app_log"]
+
+
+def _art(key: str) -> Path:
+    return artifacts_dir() / _s().artifacts[key]
+
+
+# ---------------------------------------------------------------- a00 common db
+def crop_info_file() -> Path:
+    return _art("common_db") / _s().files["crop_info"]
+
+
+def district_info_file() -> Path:
+    return _art("common_db") / _s().files["district_info"]
+
+
+def state_info_file() -> Path:
+    return _art("common_db") / _s().files["state_info"]
+
+
+# ---------------------------------------------------------------- a01 master list
+def masterlist_root() -> Path:
+    return _art("masterlist_db")
+
+
+def masterlist_file(state: str, year: str) -> Path:
+    name = _s().files["masterlist"].format(state=safe_name(state), year=year)
+    return masterlist_root() / safe_name(state) / name
+
+
+def masterlist_glob() -> str:
+    """Glob (relative to masterlist_root) matching every master list file."""
+    return "*/" + _s().files["masterlist"].format(state="*", year="*")
+
+
+def masterlist_year_regex() -> re.Pattern:
+    """Regex with groups 'state' and 'year' matching a master list file name."""
+    pat = re.escape(_s().files["masterlist"])
+    pat = pat.replace(re.escape("{state}"), r"(?P<state>.+)").replace(re.escape("{year}"),
+                                                                       r"(?P<year>\d{4}-\d{2})")
+    return re.compile("^" + pat + "$")
+
+
+# ---------------------------------------------------------------- a02 imported schedules
+def schedules_dir(state: str, year: str) -> Path:
+    return _art("imported_schedules") / safe_name(state) / year
+
+
+# ---------------------------------------------------------------- a03 control register
+def control_register_file(state: str, year: str) -> Path:
+    return _art("control_register") / safe_name(state) / year / _s().files["control_register"]
+
+
+# ---------------------------------------------------------------- a04 NR
+def nr_dir(state: str, year: str, day: date) -> Path:
+    return _art("nr") / safe_name(state) / year / day.isoformat()
+
+
+def central_nr_file(state: str, year: str, day: date) -> Path:
+    return nr_dir(state, year, day) / _s().files["central_nr"]
+
+
+def state_nr_file(state: str, year: str, day: date) -> Path:
+    return nr_dir(state, year, day) / _s().files["state_nr"]
+
+
+# ---------------------------------------------------------------- a05 schedule print / edits
+def schedule_print_dir(state: str, year: str) -> Path:
+    return _art("schedule_print") / safe_name(state) / year
+
+
+def schedule_docx_file(state: str, year: str, uid: str) -> Path:
+    return schedule_print_dir(state, year) / _s().files["schedule_docx"].format(uid=uid)
+
+
+def edit_log_file(state: str, year: str) -> Path:
+    return schedule_print_dir(state, year) / _s().files["edit_log"]
+
+
+def schedule_template() -> Path:
+    return resources_dir() / _s().files["schedule_template"]
+
+
+# ---------------------------------------------------------------- a06 validation
+def validation_dir(state: str, year: str) -> Path:
+    return _art("validation") / safe_name(state) / year
+
+
+def validated_dir(state: str, year: str) -> Path:
+    return validation_dir(state, year) / _s().files["validated_dir"]
+
+
+def validation_failed_file(state: str, year: str) -> Path:
+    return validation_dir(state, year) / _s().files["validation_failed"]
+
+
+def ignored_errors_file(state: str, year: str) -> Path:
+    return validation_dir(state, year) / _s().files["ignored_errors"]
+
+
+# ---------------------------------------------------------------- run reports
+def run_reports_dir() -> Path:
+    return _art("run_reports")
+
+
+def import_patterns(kind: str) -> list[str]:
+    return list(_s().imports.get(f"{kind}_patterns", []))

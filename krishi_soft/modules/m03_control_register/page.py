@@ -1,0 +1,120 @@
+"""Module 3 page: Season dropdown + tiles 'Generate Control Register' (by RO) and
+'Crop-Wise Control Register' (by crop) + Central and State tables for the selected season."""
+from __future__ import annotations
+
+from tkinter import ttk
+
+from krishi_soft.core import paths
+from krishi_soft.modules.m03_control_register import service
+from krishi_soft.ui.components import card, open_folder, show_error, tile_button
+from krishi_soft.ui.page_base import ModulePage
+from krishi_soft.ui.table import DataFrameTable
+
+RO_VIEW, CROP_VIEW = "ro", "crop"
+
+
+def _one_label(df, code: str, name: str, title: str):
+    """Display only: code + name in one column ('0311 JOWAR_UI') so both side-by-side tables fit."""
+    label = (df[code].astype(str) + " " + df[name].astype(str)).str.strip()
+    return df.drop(columns=[code, name]).assign(**{title: label})[[title] + [c for c in df.columns
+                                                                            if c not in (code, name)]]
+
+
+class ControlRegisterPage(ModulePage):
+    title = "Module 3 — Control Register"
+    subtitle = ("Planned, Received, Harvested, Missed, Lost, Rejected and NR counts for the selected season — "
+                "by Regional Office or by crop. Master List joined with Sch20RC7 on UID (saved as CR_RC7.csv).")
+
+    def __init__(self, master, app):
+        super().__init__(master, app)
+        self.cr: service.ControlRegister | None = None
+        self.view = RO_VIEW
+        self.season_codes: dict[str, str] = {}          # dropdown label -> SEASONCODE
+
+        bar = ttk.Frame(self)
+        bar.pack(anchor="w", fill="x")
+        pick = card(bar, padding=12)
+        pick.pack(side="left", fill="y", padx=(0, 14))
+        ttk.Label(pick, text="Season", style="CardTitle.TLabel").pack(anchor="w")
+        self.season_box = ttk.Combobox(pick, state="readonly", width=20, font=("Segoe UI", 11))
+        self.season_box.pack(anchor="w", pady=(6, 0))
+        self.season_box.bind("<<ComboboxSelected>>", lambda _e: self._show())
+        tile_button(bar, "Generate Control Register", lambda: self._run(RO_VIEW)).pack(side="left")
+        tile_button(bar, "Crop-Wise Control Register", lambda: self._run(CROP_VIEW)).pack(side="left", padx=(12, 0))
+        self.open_btn = ttk.Button(bar, text="Open folder", state="disabled",
+                                   command=lambda: open_folder(paths.control_register_file(self.state, self.year).parent))
+        self.open_btn.pack(side="left", padx=12)
+
+        panes = ttk.Panedwindow(self, orient="horizontal")    # Central left, State right; drag to resize
+        panes.pack(fill="both", expand=True, pady=(12, 0))
+        left, right = ttk.Frame(panes), ttk.Frame(panes)
+        panes.add(left, weight=1)
+        panes.add(right, weight=1)
+        self._sash_moved = False                        # keep the divider centred until the user drags it
+        panes.bind("<ButtonRelease-1>", lambda _e: setattr(self, "_sash_moved", True))
+        panes.bind("<Configure>", lambda e: None if self._sash_moved else panes.sashpos(0, e.width // 2))
+        self.central_lbl = ttk.Label(left, style="Section.TLabel")
+        self.central_lbl.pack(anchor="w", pady=(4, 4))
+        self.central = DataFrameTable(left, height=6, fit=True)
+        self.central.pack(fill="both", expand=True, padx=(0, 8))
+        self.state_lbl = ttk.Label(right, style="Section.TLabel")
+        self.state_lbl.pack(anchor="w", padx=(8, 0), pady=(4, 4))
+        self.state_tbl = DataFrameTable(right, height=6, fit=True)
+        self.state_tbl.pack(fill="both", expand=True, padx=(8, 0))
+        self.refresh()
+
+    # ---------------------------------------------------------------- season list
+    def refresh(self) -> None:
+        """Year/State changed: reload the seasons of this state and clear the tables."""
+        self.cr = None
+        self.central.clear()
+        self.state_tbl.clear()
+        self.open_btn.configure(state="disabled")
+        seasons = service.seasons(self.state, self.year) if self.state and self.year else []
+        self.season_codes = {f"{code} · {name}" if name else code: code for code, name in seasons}
+        labels = list(self.season_codes)
+        self.season_box.configure(values=labels, state="readonly" if labels else "disabled")
+        self.season_box.set(labels[0] if labels else "")
+        self._set_captions()
+
+    def _season(self) -> str | None:
+        return self.season_codes.get(self.season_box.get())
+
+    def _set_captions(self) -> None:
+        season = f"Season {self.season_box.get() or '—'}"
+        by = "by Crop" if self.view == CROP_VIEW else "by Regional Office"
+        self.central_lbl.configure(text=f"Central sample (ST = 1), {by}   —   {season}")
+        state_by = "by Crop" if self.view == CROP_VIEW else "total"
+        self.state_lbl.configure(text=f"State sample (ST = 2), {state_by}   —   {season}")
+
+    # ---------------------------------------------------------------- actions
+    def _show(self) -> None:
+        """Show the selected season in the current view (no rebuild when the register exists)."""
+        self._set_captions()
+        if self.cr is None:
+            return
+        season = self._season()
+        if self.view == CROP_VIEW:
+            central = _one_label(self.cr.central_by_crop(season), "CROPCODE", "CROPNAME", "Crop")
+            state = _one_label(self.cr.state_by_crop(season), "CROPCODE", "CROPNAME", "Crop")
+        else:
+            central = _one_label(self.cr.central(season), "ROCODE", "RONAME", "Regional Office")
+            state = self.cr.state(season)
+        self.central.set_df(central)
+        self.state_tbl.set_df(state)
+
+    def _run(self, view: str) -> None:
+        if not self._season():
+            show_error("Control Register", ValueError("No season found in the Master List of this state"))
+            return
+        self.view = view                         # a tile click always rebuilds (picks up newly imported schedules)
+        state, year = self.state, self.year
+
+        def done(cr, err):
+            if err:
+                show_error("Control Register failed", err)
+                return
+            self.cr = cr
+            self._show()
+            self.open_btn.configure(state="normal")
+        self.app.run_task("Generating Control Register…", lambda _p: service.generate(state, year), done)

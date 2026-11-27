@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Krishi-Soft generated data
+artifacts/*
+!artifacts/a00_common_db/
+logs/
+*.lnk

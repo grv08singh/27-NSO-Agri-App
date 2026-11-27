@@ -1,0 +1,120 @@
+"""Module 3 — Control Register (README §6, Module 3).
+
+build_cr_rc7() is also used by Module 4.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import pandas as pd
+
+from krishi_soft.core import paths, repo
+from krishi_soft.core.codes import strip_zeros
+
+MEASURES = ["Plan", "Received", "Harvested", "Missed", "Lost", "Rejected", "NR"]
+NEEDED_RC7 = ["RC", "STAGIN", "REJ"]
+
+
+class NoMasterList(Exception):
+    pass
+
+
+def build_cr_rc7(state: str, year: str) -> pd.DataFrame:
+    """Master List LEFT JOIN Sch20RC7 on UID; saved as CR_RC7.csv. RC7 columns clashing with ML get 'RC7_'."""
+    ml = repo.load_masterlist(state, year)
+    if ml.empty:
+        raise NoMasterList(f"No Master List for {state} {year}")
+    rc7 = repo.load_rc7(state, year)
+    if rc7.empty:
+        rc7 = pd.DataFrame(columns=["UID"] + NEEDED_RC7)
+    right = rc7.drop_duplicates("UID", keep="last")
+    right = right.rename(columns={c: f"RC7_{c}" for c in right.columns if c != "UID" and c in ml.columns})
+    joined = ml.merge(right, on="UID", how="left").fillna("")
+    for c in NEEDED_RC7:
+        if c not in joined.columns:
+            joined[c] = ""
+    repo.save(joined, paths.control_register_file(state, year))
+    return joined
+
+
+def _measures(g: pd.DataFrame) -> dict:
+    stagin = g["STAGIN"].map(strip_zeros)
+    plan, received = len(g), int((g["RC"].str.strip() != "").sum())
+    return {"Plan": plan, "Received": received, "Harvested": int((stagin == "1").sum()),
+            "Missed": int((stagin == "2").sum()), "Lost": int((stagin == "3").sum()),
+            "Rejected": int((g["REJ"].map(strip_zeros) == "1").sum()), "NR": plan - received}
+
+
+def seasons(state: str, year: str) -> list[tuple[str, str]]:
+    """(SEASONCODE, SEASONNAME) of every season in the state's Master List, in code order."""
+    ml = repo.load_masterlist(state, year)
+    if ml.empty:
+        return []
+    s = ml[["SEASONCODE", "SEASONNAME"]].copy()
+    s["SEASONCODE"] = s["SEASONCODE"].map(strip_zeros)
+    s = s[s["SEASONCODE"] != ""].drop_duplicates("SEASONCODE")
+    s = s.assign(_n=pd.to_numeric(s["SEASONCODE"], errors="coerce")).sort_values(["_n", "SEASONCODE"])
+    return list(zip(s["SEASONCODE"], s["SEASONNAME"].str.strip()))
+
+
+def for_season(joined: pd.DataFrame, season: str | None) -> pd.DataFrame:
+    """Rows of one season (Master List SEASONCODE, leading zeros ignored); None = all seasons."""
+    if not season:
+        return joined
+    return joined[joined["SEASONCODE"].map(strip_zeros) == strip_zeros(season)]
+
+
+def central_summary(joined: pd.DataFrame, season: str | None = None) -> pd.DataFrame:
+    """SAMPLE 1, grouped by RO, with a TOTAL row. Filter on the Master List's SAMPLE (README F4)."""
+    joined = for_season(joined, season)
+    c = joined[joined["SAMPLE"].map(strip_zeros) == "1"]
+    rows = [{"ROCODE": code, "RONAME": name, **_measures(g)}
+            for (code, name), g in c.groupby(["ROCODE", "RONAME"], sort=True)]
+    rows.append({"ROCODE": "", "RONAME": "TOTAL", **_measures(c)})
+    return pd.DataFrame(rows, columns=["ROCODE", "RONAME"] + MEASURES)
+
+
+def state_summary(joined: pd.DataFrame, season: str | None = None) -> pd.DataFrame:
+    joined = for_season(joined, season)
+    s = joined[joined["SAMPLE"].map(strip_zeros) == "2"]
+    return pd.DataFrame([{"SAMPLE": "State", **_measures(s)}], columns=["SAMPLE"] + MEASURES)
+
+
+def crop_summary(joined: pd.DataFrame, sample: str, season: str | None = None) -> pd.DataFrame:
+    """One row per crop (CROPCODE + name) of one sample (1 Central, 2 State), with a TOTAL row.
+
+    The name is the Master List CROPNAME (tells irrigated / unirrigated apart: JOWAR_UI, JOWAR_IR),
+    else CROP_NM from crop_info.csv.
+    """
+    joined = for_season(joined, season)
+    g_all = joined[joined["SAMPLE"].map(strip_zeros) == sample]
+    rows = []
+    for code, g in g_all.groupby("CROPCODE", sort=True):
+        names = [n for n in list(g.get("CROPNAME", [])) + list(g.get("CROP_NM", [])) if str(n).strip()]
+        rows.append({"CROPCODE": code, "CROPNAME": names[0] if names else "", **_measures(g)})
+    rows.append({"CROPCODE": "", "CROPNAME": "TOTAL", **_measures(g_all)})
+    return pd.DataFrame(rows, columns=["CROPCODE", "CROPNAME"] + MEASURES)
+
+
+@dataclass
+class ControlRegister:
+    joined: pd.DataFrame          # all seasons (as saved in CR_RC7.csv)
+    file: str
+
+    def central(self, season: str | None = None) -> pd.DataFrame:
+        return central_summary(self.joined, season)
+
+    def state(self, season: str | None = None) -> pd.DataFrame:
+        return state_summary(self.joined, season)
+
+    def central_by_crop(self, season: str | None = None) -> pd.DataFrame:
+        return crop_summary(self.joined, "1", season)
+
+    def state_by_crop(self, season: str | None = None) -> pd.DataFrame:
+        return crop_summary(self.joined, "2", season)
+
+
+def generate(state: str, year: str) -> ControlRegister:
+    """Build and save CR_RC7.csv (all seasons); summaries are then taken per season."""
+    joined = build_cr_rc7(state, year)
+    return ControlRegister(joined, str(paths.control_register_file(state, year)))

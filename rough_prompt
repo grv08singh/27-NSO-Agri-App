@@ -1,0 +1,105 @@
+create a prompt for claude code to design and develop "Krishi-Soft" application module-wise using python. It has many modules. build the design prompt. design should be based on modular coding for optimum usage.
+ask claude to keep saving the design in README.md for easy understanding of the App architecture. Also ask, to keep saving the history of design and development for future reference.
+	
+	
+	"Krishi-Soft" App Flow: Home Page of App has a dropdown field "Year" on the top that shows values to choose from different unique years for which Master List csv rows exist. If Master List csv doesn't have data for any year in any state, there are no values in this field. Below this dropdown field, There is a big tile Button "Import Master List". After Pressing this button, Module 1 executes. Below this import button, there is a grid of 4 rows and 6 columns on screen, and each grid box will contain unique state name tile, which will enable for clicking only if selected year has Master List data in csv. 
+
+	**Module 1**
+	name: Import Master List.
+	purpose: To import Master List data received from different states into application database in csv format.
+	input data: Parallel to this app, there is a folder named "Import_MasterList". Pressing "Import Master List" button will import all Masterlist files present in this folder. sample Masterlist examples are present at path "test-data\01_Master List".
+	output data: save the Master List at path "artifacts\a01_MasterList_db\<State name>\MasterList_<State name>_<year>.csv". year should look like 2025-26 or 2026-27.
+	Process: for each row created in output csv, 
+		-	create column UID. it is concatenation of STATE_YEAR_SEASONCODE_SAMPLE_CROPCODE_DISTRICT_SELORDER_EXPT. remove leading zeros if any from any of the constituent columns. for 2025-26, YEAR should be saved as 2026 if value is 2025-26. CROPCODE should be 4-digit.
+		-	create column CROP_CD. if CROPCODE is 4-digit number, CROP_CD is leftmost 2-digits from CROPCODE. if CROPCODE is 3-digit number, CROP_CD is leftmost 1-digit from CROPCODE.
+		-	create column CROP_NM and lookup the CROPCODE in "artifacts\a00_common_db\crop_info.csv" and fetch CROP_NM column from there.
+		-	create column Timestamp of inserting the row
+	
+
+	"Krishi-Soft" App Flow: After importing module 1, All the states having Master List data for selected year will get enabled for clicking. Clicking the state will take the application UI to another page where there will be modules 2 to 9 on the left pane. Selecting a module will take to the home page of that module and now, every module will show the Year and State Name on the top which can be changed using dropdown any time. On module 2 homepage, there is a big tile button "Import Schedules". Pressing this button will execute module 2.
+	
+    **Module 2**
+	name: Import Schedules
+	purpose: To import block-wise and Sch20RC7 data received for each schedule. Each schedule will have one row for Sch20RC7 and may have multiple rows for block-wise tables.
+    input data: mdb and excel files present in "Import_Schedules" folder. Pressing "Import Schedules" tile button will import all schedule files present in this folder. sample schedule is present in mdb file present at path "test-data\02_ics\NSSAS2025.mdb"
+    output data: save Sch20RC7.csv and block-wise csv files in folder "artifacts\a02_imported_Schedules\<State name>\<YEAR>\". year should look like 2025-26 or 2026-27.
+    Process:
+        -   mdb file: contains tables for each block. Block-wise tables in mdb are connected with each other on field EXPTID. Block-wise tables get imported to block-wise csv files. In Sch20RC7.csv, one new column CROPCODE (4 character substring in EXPTID from position 8 to 11) is created for each row. In all csv files, two new columns i.e. UID (concatenation of STAT_YR_SESON_ST_CROPCODE_DIST_VILL_EXPNO, remove leading zeros if any from any of the constituent columns) and TIMESTAMP are created for each row.
+        
+        -   excel file : to be designed and developed later.
+
+
+
+	"Krishi-Soft" App Flow: 
+	On module 3 homepage, there will be 1 tile button at the top: "Generate Control Register". Clicking this button will execute module 3.
+	
+    **Module 3**
+	name: Control Register
+	purpose: To Show "Planned", "Received", "Harvested", "Missed", "Lost", "Rejected", "NR" counts for Central (ST=1) and State (ST=2)
+	
+	input data: Master List generated in Module 1 and Sch20RC7 generated in Module 2
+	Process:
+		-	Apply Left join on Master List (left) and Sch20RC7 (right) on column UID. Keep UID column from left and all columns from right table except from UID.
+		-   for central, apply filter (ST=1), group by RO, and show aggregation as Plan (Total Rows), Received (count of column RC), Harvested (count of STAGIN=1), Missed (count of STAGIN=2), Lost (count of STAGIN=3), Rejected (count of REJ=1), NR (Plan-Received)
+		-	for state, apply filter (ST=2) and show aggregation as Plan (Total Rows), Received (count of column RC), Harvested (count of STAGIN=1), Missed (count of STAGIN=2), Lost (count of STAGIN=3), Rejected (count of REJ=1), NR (Plan-Received)
+	output data: Save the joined table as "artifacts\a03_Control_Register\<State name>\<YEAR>\CR_RC7.csv". Year should be of the form 2025-26, 2026-27 etc.
+
+
+
+	"Krishi-Soft" App Flow: 
+	On module 4 homepage, there will be 1 tile button at the top: "Generate NR". Clicking this button will execute module 4.
+	
+    **Module 4**
+	name: Generate NR
+	purpose: To generate a list of non received schedules.
+	input data: Master List generated in Module 1 and Sch20RC7 generated in Module 2
+	Process:
+		-	apply process step 1 from module 3 to create joined table
+		-	for central NR, use "CR_RC7.csv" and apply filter (ST=1) and keep columns SEASONCODE, RONAME, CROPCODE, DISTRICT, SELORDER, EXPT Order by SEASONCODE, RONAME, CROPCODE, DISTRICT, SELORDER, EXPT.
+		-	for state NR, use "CR_RC7.csv" and apply filter (ST=2) and keep columns SEASONCODE, CROPCODE, DISTRICT, SELORDER, EXPT Order by SEASONCODE, CROPCODE, DISTRICT, SELORDER, EXPT.
+		-	Provide an on-screen UI button to go to the folder where Central and State NR csv files are saved.
+	output data: save central NR at "artifacts\a04_NR\<State name>\<YEAR>\<current date>\Central_NR.csv" and state NR at "artifacts\a04_NR\<State name>\<YEAR>\<current date>\State_NR.csv"
+
+
+
+	"Krishi-Soft" App Flow: 
+	On module 5 homepage, there will be fields like Season Code (SESON), Sample Code (ST), Crop Code (4-digit), District Code (DIST), Village Code (VILL). User may or may not enter values in these fields and press "Submit" button. Pressing Submit button will execute module 5.
+	
+    **Module 5**
+	name: View and Edit Schedules
+	purpose: To view the list of schedules, individual schedule and print schedule to docx file.
+	input data: Master List generated in Module 1 and Block-wise csv files generated in Module 2.
+	process:
+		-	After pressing "submit" button, A list of filtered rows from "MasterList_<State name>_<year>.csv" appear below. User may click any single row and after clicking, a new button "View Schedule" will get enabled at the bottom. Pressing this button will take to a new UI page where block-wise data for this UID will appear on the next screen. There will be an option to go back to the previous page, second option to Edit the schedule and third option to export the schedule in the format present at location "test-data\06_Schedule_Print_Copy\as20.docx"
+		-	code to export the schedule to docx format is already at path "test-data\06_Schedule_Print_Copy\c03_viewschedule.py". modify the code accordingly to do the same in this project.
+		-	Pressing "edit" button will enable all the fields from block 5.1 and block 9.1 to be edited. and a "save" button will appear if change occurs. pressing "save" button will update the changed data in Sch20RC7 and Block-wise csv files generated in Module 2
+	output data: if schedule is exported, its docx copy will get saved at location "artifacts\a05_Schedule_print\<State name>\<YEAR>\UID.docx"
+
+
+
+	"Krishi-Soft" App Flow: 
+	On module 6 homepage, a big tile button "Validate Schedules" is there. Pressing this button will execute module 6.
+	
+    **Module 6**
+	name: Validate Schedules
+	purpose: perform different validations required for preparing estimates.
+	input data: Sch20RC7.csv and other Block-wise csv files generated in module 2.
+	process: if a file is present at path "artifacts\a06_validation\<State name>\<YEAR>\validation_failed.csv", then delete it and perform validation as in file "test-data\07_Validation\c04_datavalidation.py".
+	output data: for schedules that pass validation, add rows to Sch20RC7.csv and block-wise csv files in folder "artifacts\a06_validation\<State name>\<YEAR>\validated\". year should look like 2025-26 or 2026-27. For schedules that fail the validation, show the list of schedules with columns STAT, YR, SESON, ST, CROPCODE, DIST, VILL, EXPNO, ERROR_FIELD, ERROR on-screen UI and also save a csv of the same at path "artifacts\a06_validation\<State name>\<YEAR>\validation_failed.csv"
+
+
+
+	"Krishi-Soft" App Flow: 
+	On module 7 homepage, there will be fields like Season Code (SESON), Sample Code (ST), Crop Code (4-digit)
+	
+    **Module 7**
+	name: Estimate Preparation
+
+
+
+	"Krishi-Soft" App Flow: 
+	On module 8 homepage, a big tile button "Validate Schedules" is there. Pressing this button will execute module 6.
+	
+    **Module 8**
+	name: Aggregation
+	

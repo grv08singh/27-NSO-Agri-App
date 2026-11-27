@@ -1,0 +1,40 @@
+# Krishi-Soft configuration: every folder and file name the app uses.
+# Relative paths are resolved against the folder that contains this file.
+# Another config can be used by setting the environment variable KRISHI_CONFIG to its path.
+
+[folders]
+import_masterlist = "Import_MasterList"     # Module 1 input drop folder
+import_schedules  = "Import_Schedules"      # Module 2 input drop folder
+artifacts         = "artifacts"             # all generated data
+resources         = "resources"             # templates shipped with the app
+logs              = "logs"                  # application log file
+
+[artifacts]                                 # sub-folders of [folders].artifacts
+common_db          = "a00_common_db"
+masterlist_db      = "a01_MasterList_db"
+imported_schedules = "a02_imported_Schedules"
+control_register   = "a03_Control_Register"
+nr                 = "a04_NR"
+schedule_print     = "a05_Schedule_print"
+validation         = "a06_validation"
+run_reports        = "z99_logs"
+
+[files]
+crop_info          = "crop_info.csv"
+district_info      = "district_info.csv"
+state_info         = "state_info.csv"
+masterlist         = "MasterList_{state}_{year}.csv"
+control_register   = "CR_RC7.csv"
+central_nr         = "Central_NR.csv"
+state_nr           = "State_NR.csv"
+validated_dir      = "validated"
+validation_failed  = "validation_failed.csv"
+ignored_errors     = "ignored_errors.csv"           # errors the user chose to ignore (Module 6)
+edit_log           = "edit_log.csv"
+schedule_docx      = "{uid}.docx"
+schedule_template  = "as20.docx"
+app_log            = "krishi_soft.log"
+
+[import]
+masterlist_patterns = ["*.xlsx", "*.xls", "*.csv"]
+schedule_patterns   = ["*.mdb", "*.accdb", "*.xlsx", "*.xls"]

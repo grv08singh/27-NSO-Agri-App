@@ -1,0 +1,626 @@
+﻿DIST_CD, DIST_NM, SRO_CD, SRO_NM, RO_CD, RO_NM, STATE_CD, STATE_NM,STATE,STATENAME,DISTRICT,DISTRICTNAME,HDISTRICTNAME
+,,,,,,,,01,Jammu & Kashmir,01,KUPWARA,कुपवाड़ा
+,,,,,,,,01,Jammu & Kashmir,02,BARAMULA,बारामूला
+,,,,,,,,01,Jammu & Kashmir,04,BADGAM,बड़गाम
+,,,,,,,,01,Jammu & Kashmir,05,PULWAMA,पुलवामा
+,,,,,,,,01,Jammu & Kashmir,06,ANANTNAG,अनंतनाग
+,,,,,,,,01,Jammu & Kashmir,09,DODA,डोडा
+,,,,,,,,01,Jammu & Kashmir,10,UDHAMPUR,उधमपुर
+,,,,,,,,01,Jammu & Kashmir,11,POONCH,पंच
+,,,,,,,,01,Jammu & Kashmir,12,RAJOURI,राजौरी
+,,,,,,,,01,Jammu & Kashmir,13,JAMMU,जम्मू
+,,,,,,,,01,Jammu & Kashmir,14,KATHUA,कठुआ
+,,,,,,,,01,Jammu & Kashmir,15,SAMBA,सांबा
+,,,,,,,,01,Jammu & Kashmir,16,KISHTWAR,किश्तवाड़
+,,,,,,,,01,Jammu & Kashmir,17,REASI,रियासी
+,,,,,,,,01,Jammu & Kashmir,18,RAMBAN,रामबन
+,,,,,,,,01,Jammu & Kashmir,19,GANDERBAL,किश्तवाड़
+,,,,,,,,01,Jammu & Kashmir,20,KULGAM,कुलगाम
+,,,,,,,,01,Jammu & Kashmir,22,BANDIPORA,बांदीपुर
+,,,,,,,,02,Himachal Pradesh,01,CHAMBA,चंबा
+,,,,,,,,02,Himachal Pradesh,02,KANGRA,कांगड़ा
+,,,,,,,,02,Himachal Pradesh,04,KULLU,कुल्लू
+,,,,,,,,02,Himachal Pradesh,05,MANDI,मंडी
+,,,,,,,,02,Himachal Pradesh,06,HAMIRPUR,हमीरपुर
+,,,,,,,,02,Himachal Pradesh,07,UNA,ऊना
+,,,,,,,,02,Himachal Pradesh,08,BILASPUR,बिलासपुर
+,,,,,,,,02,Himachal Pradesh,09,SOLAN,सोलन
+,,,,,,,,02,Himachal Pradesh,10,SIRMAUR,सिरमौर
+,,,,,,,,02,Himachal Pradesh,11,SHIMLA,शिमला
+,,,,,,,,02,Himachal Pradesh,12,KINNOUR,किन्नौर
+,,,,,,,,03,Punjab,01,GURDASPUR,गुरदासपुर
+,,,,,,,,03,Punjab,02,AMRITSAR,अमृतसर
+,,,,,,,,03,Punjab,03,KAPURTHALA,कपूरथला
+,,,,,,,,03,Punjab,04,JALANDHAR,जालंधर
+,,,,,,,,03,Punjab,05,HOSHIARPUR,होशियारपुर
+,,,,,,,,03,Punjab,06,SBS NAGAR,एस बी एस नगर
+,,,,,,,,03,Punjab,07,ROPAR,रोपड़
+,,,,,,,,03,Punjab,08,FATEHGARH SAHIB,फतेहगढ़ साहिब
+,,,,,,,,03,Punjab,09,LUDHIANA,लुधियाना
+,,,,,,,,03,Punjab,10,MOGA,मोगा
+,,,,,,,,03,Punjab,11,FEROZPUR,फ़िरोज़पुर
+,,,,,,,,03,Punjab,12,MUKATSAR,मुकतसर
+,,,,,,,,03,Punjab,13,FARIDKOT,फ़रीदकोट
+,,,,,,,,03,Punjab,14,BHATINDA,भटिंडा
+,,,,,,,,03,Punjab,15,MANSA,मनसा
+,,,,,,,,03,Punjab,16,SANGRUR,संगरूर
+,,,,,,,,03,Punjab,17,PATIALA,पटियाला
+,,,,,,,,03,Punjab,18,MOHALI,मोहाली
+,,,,,,,,03,Punjab,19,BARNALA,बरनाला
+,,,,,,,,03,Punjab,20,TARN TARAN,तरन तारन
+,,,,,,,,03,Punjab,21,PATHANKOT,पठानकोट
+,,,,,,,,03,Punjab,22,FAZILKA,फजिल्का
+,,,,,,,,03,Punjab,23,MALERKOTLA,मलेरकोटला
+,,,,,,,,05,Uttarakhand,01,UTTARKASHI,उत्तरकाशी
+,,,,,,,,05,Uttarakhand,02,CHAMOLI,चमोली
+,,,,,,,,05,Uttarakhand,03,RUDRAPRAYAG,रूद्रप्रयाग
+,,,,,,,,05,Uttarakhand,04,TEHRIGARHWAL,टिहरीगढ़वाल
+,,,,,,,,05,Uttarakhand,05,DEHRADUN(PLAINS),देहरादून(मैदानी)
+,,,,,,,,05,Uttarakhand,06,POURIGARHWAL,पौरीगढवाल
+,,,,,,,,05,Uttarakhand,07,PITHORAGARH,पिथौरागढ़
+,,,,,,,,05,Uttarakhand,08,CHAMPAWAT,चंपावत
+,,,,,,,,05,Uttarakhand,09,ALMORA,अल्मोड़ा
+,,,,,,,,05,Uttarakhand,10,BAGESHWAR,बागेश्वर
+,,,,,,,,05,Uttarakhand,11,NAINITAL(PLAINS),नैनीताल(मैदानी)
+,,,,,,,,05,Uttarakhand,12,UDHAMSINGHNAGAR,ऊधमसिंहनगर
+,,,,,,,,05,Uttarakhand,13,HARIDWAR,हरिद्वार
+,,,,,,,,05,Uttarakhand,14,NAINITAL(HILLS),नैनीताल(पहाड़ी)
+,,,,,,,,05,Uttarakhand,15,UTTARKASHI,देहरादून(पहाड़ी)
+,,,,,,,,06,Haryana,01,PANCHKULA,पंचकुला
+,,,,,,,,06,Haryana,02,AMBALA,अंबाला
+,,,,,,,,06,Haryana,03,YAMUNANAGAR,यमुनानगर
+,,,,,,,,06,Haryana,04,KURUKSHETRA,कुरुक्षेत्र
+,,,,,,,,06,Haryana,05,KAITHAL,कैथल
+,,,,,,,,06,Haryana,06,KARNAL,करनाल
+,,,,,,,,06,Haryana,07,PANIPAT,पानीपत
+,,,,,,,,06,Haryana,08,SONEPAT,सोनीपत
+,,,,,,,,06,Haryana,09,JIND,जींद
+,,,,,,,,06,Haryana,10,FATEHABAD,फतेहाबाद
+,,,,,,,,06,Haryana,11,SIRSA,सिरसा
+,,,,,,,,06,Haryana,12,HISAR,हिसार
+,,,,,,,,06,Haryana,13,BHIWANI,भिवानी
+,,,,,,,,06,Haryana,14,ROHTAK,रोहतक
+,,,,,,,,06,Haryana,15,JHAJJAR,झज्जर
+,,,,,,,,06,Haryana,16,MOHINDERGARH,महेन्द्र्गढ़
+,,,,,,,,06,Haryana,17,REWARI,रेवाड़ी
+,,,,,,,,06,Haryana,18,GURGAON,गुरुग्राम
+,,,,,,,,06,Haryana,19,FARIDABAD,फरीदाबाद
+,,,,,,,,06,Haryana,20,MEWAT,मेवात
+,,,,,,,,06,Haryana,21,PALWAL,पलवल
+,,,,,,,,06,Haryana,22,CH. DADRI,चरकी दादरी
+,,,,,,,,08,Rajasthan,01,SRI GANGANAGAR,श्री गंगानगर
+,,,,,,,,08,Rajasthan,02,HANUMANGARH,हनुमानगढ़
+,,,,,,,,08,Rajasthan,03,BIKANER,बीकानेर
+,,,,,,,,08,Rajasthan,04,CHURU,चुरू
+,,,,,,,,08,Rajasthan,05,JHUNJHUNU,झुंझुनू
+,,,,,,,,08,Rajasthan,06,ALWAR,अलवर
+,,,,,,,,08,Rajasthan,07,Bharatpur,भरतपुर
+,,,,,,,,08,Rajasthan,08,Dholpur,धौलपुर
+,,,,,,,,08,Rajasthan,09,KARAULI,करौली
+,,,,,,,,08,Rajasthan,10,SAWAI MADHOPUR,सवाई माधोपुर
+,,,,,,,,08,Rajasthan,11,DAUSA,दौसा
+,,,,,,,,08,Rajasthan,12,JAIPUR,जयपुर
+,,,,,,,,08,Rajasthan,13,Sikar,सीकर
+,,,,,,,,08,Rajasthan,14,NAGAUR,नागौर
+,,,,,,,,08,Rajasthan,15,JODHPUR,जोधपुर
+,,,,,,,,08,Rajasthan,16,JAISALMER,जैसलमर
+,,,,,,,,08,Rajasthan,17,BARMER,बाड़मेर
+,,,,,,,,08,Rajasthan,18,JALORE,जालौर
+,,,,,,,,08,Rajasthan,19,SIROHI,सिरोही
+,,,,,,,,08,Rajasthan,20,PALI,पाली
+,,,,,,,,08,Rajasthan,21,AJMER,अजमेर
+,,,,,,,,08,Rajasthan,22,TONK,टोंक
+,,,,,,,,08,Rajasthan,23,BUNDI,बूंदी
+,,,,,,,,08,Rajasthan,24,BHILWARA,भीलवाड़ा
+,,,,,,,,08,Rajasthan,25,RAJSAMAND,राजसमंद
+,,,,,,,,08,Rajasthan,26,UDAIPUR,उदयपुर
+,,,,,,,,08,Rajasthan,27,DUNGARPUR,डुंगरपुर
+,,,,,,,,08,Rajasthan,28,BANSWARA,बांसवाड़ा
+,,,,,,,,08,Rajasthan,29,CHITTORGARH,चित्तौरगढ़
+,,,,,,,,08,Rajasthan,30,Kota,कोटा
+,,,,,,,,08,Rajasthan,31,Baran,बारां
+,,,,,,,,08,Rajasthan,32,Jhalawar,झालावाड़
+,,,,,,,,08,Rajasthan,33,Pratapgarh,प्रतापगढ़
+,,,,,,,,08,Rajasthan,34,BALOTRA,बालोतरा
+,,,,,,,,08,Rajasthan,35,BEAWAR,ब्यावर
+,,,,,,,,08,Rajasthan,36,DEEDVANA AND KUCHAMN,डीडवाना कुचामन
+,,,,,,,,08,Rajasthan,37,DEEG,डीग
+,,,,,,,,08,Rajasthan,38,PHALODI,फलोदी
+,,,,,,,,08,Rajasthan,39,Khairthal-Tizara,खैरथल -तिजारा
+,,,,,,,,08,Rajasthan,40,KOTPUTLI-BEHROR,कोटपूतली-बहरोड़
+,,,,,,,,08,Rajasthan,41,SALUMBAR,सलुम्बर
+,,,,,,,,09,Uttar Pradesh,01,SAHARANPUR,सहारनपुर
+,,,,,,,,09,Uttar Pradesh,02,MUZAFFARNAGAR,मुजफ्फरनगर
+,,,,,,,,09,Uttar Pradesh,03,BIJNOR,बिजनौर
+,,,,,,,,09,Uttar Pradesh,04,MORADABAD,मुरादाबाद
+,,,,,,,,09,Uttar Pradesh,05,RAMPUR,रामपुर
+,,,,,,,,09,Uttar Pradesh,06,J. P. NAGAR,जे॰पी॰ नगर
+,,,,,,,,09,Uttar Pradesh,07,MEERUT,मेरठ
+,,,,,,,,09,Uttar Pradesh,08,BAGPAT,बागपत
+,,,,,,,,09,Uttar Pradesh,09,Ghaziabad,गाजियाबाद
+,,,,,,,,09,Uttar Pradesh,10,G.BNagar,गौतमबुद्धनगर
+,,,,,,,,09,Uttar Pradesh,11,BULANDSEHAR,बुलंदशहर
+,,,,,,,,09,Uttar Pradesh,12,ALIGARH,अलीगढ
+,,,,,,,,09,Uttar Pradesh,13,HATHRAS_MAHAMAYANAGAR,महामाया नगर
+,,,,,,,,09,Uttar Pradesh,14,MATHURA,मथुरा
+,,,,,,,,09,Uttar Pradesh,15,AGRA,आगरा
+,,,,,,,,09,Uttar Pradesh,16,FIROZABAD,फिरोजाबाद
+,,,,,,,,09,Uttar Pradesh,17,ETAH,एटा
+,,,,,,,,09,Uttar Pradesh,18,MAINPURI,मैनपुरी
+,,,,,,,,09,Uttar Pradesh,19,BADAUN,बदायूँ
+,,,,,,,,09,Uttar Pradesh,20,BAREILLY,बरेली
+,,,,,,,,09,Uttar Pradesh,21,PILIBHIT,पीलीभीत
+,,,,,,,,09,Uttar Pradesh,22,SHAHJAHANPUR,शाहजहांपुर
+,,,,,,,,09,Uttar Pradesh,23,KHIRI,खीरी
+,,,,,,,,09,Uttar Pradesh,24,SITAPUR,सीतापुर
+,,,,,,,,09,Uttar Pradesh,25,HARDOI,हरदोई
+,,,,,,,,09,Uttar Pradesh,26,UNNAO,उन्नाव
+,,,,,,,,09,Uttar Pradesh,27,LUCKNOW,लखनऊ
+,,,,,,,,09,Uttar Pradesh,28,RAIBAREILLY,रायबरेली
+,,,,,,,,09,Uttar Pradesh,29,FARRUKHABAD,फर्रुखाबाद
+,,,,,,,,09,Uttar Pradesh,30,KANNAUJ,कन्नौज
+,,,,,,,,09,Uttar Pradesh,31,ETAWAH,इटावा
+,,,,,,,,09,Uttar Pradesh,32,AURAIYA,औरैया
+,,,,,,,,09,Uttar Pradesh,33,KANPUR DEHAT,कानपुर देहात
+,,,,,,,,09,Uttar Pradesh,34,KANPUR NAGAR,कानपुर नगर
+,,,,,,,,09,Uttar Pradesh,35,JALAUN,जालौन
+,,,,,,,,09,Uttar Pradesh,36,JHANSI,झाँसी
+,,,,,,,,09,Uttar Pradesh,37,LALITPUR,ललितपुर
+,,,,,,,,09,Uttar Pradesh,38,HAMIRPUR,हमीरपुर
+,,,,,,,,09,Uttar Pradesh,39,MAHOBA,महोबा
+,,,,,,,,09,Uttar Pradesh,40,BANDA,बांदा
+,,,,,,,,09,Uttar Pradesh,41,CHITRAKOOT,चित्रकूट
+,,,,,,,,09,Uttar Pradesh,42,FATEHPUR,फतेहपुर
+,,,,,,,,09,Uttar Pradesh,43,PRATAPGARH,प्रतापगढ़
+,,,,,,,,09,Uttar Pradesh,44,KAUSHAMBI,कौशाम्बी
+,,,,,,,,09,Uttar Pradesh,45,PRAYAGRAJ,प्रयागराज
+,,,,,,,,09,Uttar Pradesh,46,BARABANKI,बाराबंकी
+,,,,,,,,09,Uttar Pradesh,47,AYODHYA,अयोध्या
+,,,,,,,,09,Uttar Pradesh,48,AMBEDKAR NAGAR,अम्बेडकर नगर
+,,,,,,,,09,Uttar Pradesh,49,SULTANPUR,सुल्तानपुर
+,,,,,,,,09,Uttar Pradesh,50,BAHRAICH,बहराइच
+,,,,,,,,09,Uttar Pradesh,51,SHRAWASTI,श्रावस्ती
+,,,,,,,,09,Uttar Pradesh,52,BALRAMPUR,बलरामपुर
+,,,,,,,,09,Uttar Pradesh,53,GONDA,गोंडा
+,,,,,,,,09,Uttar Pradesh,54,SIDDARTHNAGAR,सिद्धार्थनगर
+,,,,,,,,09,Uttar Pradesh,55,BASTI,बस्ती
+,,,,,,,,09,Uttar Pradesh,56,SANT KABIR NAGAR,संत कबीर नगर
+,,,,,,,,09,Uttar Pradesh,57,MAHARAJGANJ,महाराजगंज
+,,,,,,,,09,Uttar Pradesh,58,GORAKHPUR,गोरखपुर
+,,,,,,,,09,Uttar Pradesh,59,KUSHINAGAR,कुशीनगर
+,,,,,,,,09,Uttar Pradesh,60,DEORIA,देवरिया
+,,,,,,,,09,Uttar Pradesh,61,AZAMGARH,आजमगढ
+,,,,,,,,09,Uttar Pradesh,62,MAU,मऊ
+,,,,,,,,09,Uttar Pradesh,63,BALIYA,बलिया
+,,,,,,,,09,Uttar Pradesh,64,JAUNPUR,जौनपुर
+,,,,,,,,09,Uttar Pradesh,65,GHAZIPUR,गाजीपुर
+,,,,,,,,09,Uttar Pradesh,66,CHANDAULI,चंदौली
+,,,,,,,,09,Uttar Pradesh,67,VARANASI,वाराणसी
+,,,,,,,,09,Uttar Pradesh,68,SANT RAVIDAS NAGAR,संत रविदास नगर
+,,,,,,,,09,Uttar Pradesh,69,MIRZAPUR,मिर्जापुर
+,,,,,,,,09,Uttar Pradesh,70,SONBHADRA,सोनभद्र
+,,,,,,,,09,Uttar Pradesh,71,KASGANJ,कासगंज
+,,,,,,,,09,Uttar Pradesh,72,HAPUR,हापुर
+,,,,,,,,09,Uttar Pradesh,73,AMETHI,अमेठी
+,,,,,,,,09,Uttar Pradesh,74,SAMBHAL,शम्भल
+,,,,,,,,09,Uttar Pradesh,75,SHAMLI,शामली
+,,,,,,,,10,Bihar,01,W. CHAMPARAN,पश्चिम चंपारण
+,,,,,,,,10,Bihar,02,E.CHAMPARAN,पूर्वी चंपारण
+,,,,,,,,10,Bihar,03,SHEOHAR,शिवहर
+,,,,,,,,10,Bihar,04,SITAMARHI,सीतामढ़ी
+,,,,,,,,10,Bihar,05,MADHUBANI,मधुबनी
+,,,,,,,,10,Bihar,06,SUPAUL,सुपौल
+,,,,,,,,10,Bihar,07,ARARIA,अररिया
+,,,,,,,,10,Bihar,08,KISHANGANJ,किशनगंज
+,,,,,,,,10,Bihar,09,PURNIA,पूर्णिया
+,,,,,,,,10,Bihar,10,KATIHAR,कटिहार
+,,,,,,,,10,Bihar,11,MADHEPURA,मधेपुरा
+,,,,,,,,10,Bihar,12,SAHARSA,सहरसा
+,,,,,,,,10,Bihar,13,DARBHANGA,दरभंगा
+,,,,,,,,10,Bihar,14,MUZAFFARPUR,मुजफ्फरपुर
+,,,,,,,,10,Bihar,15,GOPALGANJ,गोपालगंज
+,,,,,,,,10,Bihar,16,SIWAN,सीवान
+,,,,,,,,10,Bihar,17,SARAN,सारन
+,,,,,,,,10,Bihar,18,VAISHALI,वैशाली
+,,,,,,,,10,Bihar,19,SAMASTIPUR,समस्तीपुर
+,,,,,,,,10,Bihar,20,BEGUSARAI,बेगूसराय
+,,,,,,,,10,Bihar,21,KHAGARIA,खगड़िया
+,,,,,,,,10,Bihar,22,BHAGALPUR,भागलपुर
+,,,,,,,,10,Bihar,23,BANKA,बांका
+,,,,,,,,10,Bihar,24,MUNGER,मुंगेर
+,,,,,,,,10,Bihar,25,LAKHISARAI,लखीसराय
+,,,,,,,,10,Bihar,26,SHEKHPURA,शेखपुरा
+,,,,,,,,10,Bihar,27,NALANDA,नालंदा
+,,,,,,,,10,Bihar,28,PATNA,पटना
+,,,,,,,,10,Bihar,29,BHOJPUR,भोजपुर
+,,,,,,,,10,Bihar,30,BUXAR,बक्सर
+,,,,,,,,10,Bihar,31,BHABHUA,भभुआ
+,,,,,,,,10,Bihar,32,ROHTASH,रोहतास
+,,,,,,,,10,Bihar,33,JEHANABAD,जहानाबाद
+,,,,,,,,10,Bihar,34,AURANGABAD,औरंगाबाद
+,,,,,,,,10,Bihar,35,GAYA,गया
+,,,,,,,,10,Bihar,36,NAWADA,नवादा
+,,,,,,,,10,Bihar,37,JAMUAI,जमुई
+,,,,,,,,10,Bihar,38,ARWAL,अरवल
+,,,,,,,,18,Assam,01,KOKRAJHAR,कोकराझार
+,,,,,,,,18,Assam,02,DHUBRI,धुबरी
+,,,,,,,,18,Assam,03,GOALPARA,गोवालपारा
+,,,,,,,,18,Assam,04,BONGAIGAON,बोंगईगांव
+,,,,,,,,18,Assam,05,BARPETA,बारपेटा
+,,,,,,,,18,Assam,06,KAMRUP®,कामरुप
+,,,,,,,,18,Assam,07,NALBARI,नलबारी
+,,,,,,,,18,Assam,08,DARRANG,दरांग
+,,,,,,,,18,Assam,09,MORIGAON,मोरीगांव
+,,,,,,,,18,Assam,10,NAGAON,नगांव
+,,,,,,,,18,Assam,11,SONITPUR,सोनितपुर
+,,,,,,,,18,Assam,12,LAKHIMPUR,लखीमपुर
+,,,,,,,,18,Assam,13,DHEMAJI,धेमाजी
+,,,,,,,,18,Assam,14,TINSUKIA,तिनसुकिया
+,,,,,,,,18,Assam,15,DIBRUGARH,डिब्रूगढ़
+,,,,,,,,18,Assam,16,SIVASAGAR,शिवसागर
+,,,,,,,,18,Assam,17,JORHAT,जोरहाट
+,,,,,,,,18,Assam,18,GOLAGHAT,गोलाघाट
+,,,,,,,,18,Assam,19,KARBIANGLONG,कार्बियनगलोंग
+,,,,,,,,18,Assam,20,DIMO HASAO,दिमो हसाओ
+,,,,,,,,18,Assam,21,CACHAR,कचर
+,,,,,,,,18,Assam,22,KARIMGANJ,करीमगंज
+,,,,,,,,18,Assam,24,CHIRANG,चिरांग
+,,,,,,,,18,Assam,25,BAKSA,बक्सा
+,,,,,,,,18,Assam,26,KAMRUP(M),कामरुप (मेट्रो)
+,,,,,,,,18,Assam,27,UDALGURI,उदलगुड़ी
+,,,,,,,,18,Assam,28,BISWANATH,बिश्वनाथ
+,,,,,,,,18,Assam,30,MAJULI,माजुली
+,,,,,,,,18,Assam,31,HOJAI,होजाई
+,,,,,,,,18,Assam,32,WEST KARBIANGLONG,पश्चिम कार्बियनगलोंग
+,,,,,,,,18,Assam,33,SOUTH SALMARA,साउथ सलमारा
+,,,,,,,,19,West Bengal,02,JALPAIGURI,जलपाईगुड़ी
+,,,,,,,,19,West Bengal,03,COOCHBIHAR,कूचबिहार
+,,,,,,,,19,West Bengal,04,UTTAR DINAJPUR,उत्तर दिनाजपुर
+,,,,,,,,19,West Bengal,05,DAKSHIN DINAJPUR,दक्षिण दिनाजपुर
+,,,,,,,,19,West Bengal,06,MALDAH,मालदह
+,,,,,,,,19,West Bengal,07,MURSHIDABAD,मुर्शिदाबाद
+,,,,,,,,19,West Bengal,08,BIRBHUM,बीरभूम
+,,,,,,,,19,West Bengal,09,BARDDHAMAN (EAST),बर्द्धमान (पूर्व)
+,,,,,,,,19,West Bengal,10,NADIA,नादिया
+,,,,,,,,19,West Bengal,11,24 PARGANA( N),उत्तर चौबीस परगना
+,,,,,,,,19,West Bengal,12,HOOGLY,हुगली
+,,,,,,,,19,West Bengal,13,BANKURA,बांकुरा
+,,,,,,,,19,West Bengal,14,PURULIA,पुरुलिया
+,,,,,,,,19,West Bengal,15,HOWRAH,हावड़ा
+,,,,,,,,19,West Bengal,17,24 PARGANA (S),दक्षिण चौबीस परगना
+,,,,,,,,19,West Bengal,18,MEDINIPUR (W),पश्चिम मेदिनीपुर
+,,,,,,,,19,West Bengal,19,MEDINIPUR (E),पूर्ब मेदिनीपुर
+,,,,,,,,19,West Bengal,20,ALIPURDUAR,अलीपुरद्वार
+,,,,,,,,19,West Bengal,23,JHARGRAM,झारग्राम
+,,,,,,,,20,Jharkhand,01,GARHWA,गढ़वा
+,,,,,,,,20,Jharkhand,02,PALAMU,पलामू
+,,,,,,,,20,Jharkhand,03,CHATRA,चतरा
+,,,,,,,,20,Jharkhand,04,HAZARIBAGH,हजारीबाग
+,,,,,,,,20,Jharkhand,06,GIRIDIH,गिरिडीह
+,,,,,,,,20,Jharkhand,07,DEOGHAR,देवघर
+,,,,,,,,20,Jharkhand,08,GODDA,गोड्डा
+,,,,,,,,20,Jharkhand,09,SAHEBGANJ,साहेबगंज
+,,,,,,,,20,Jharkhand,10,PAKUD,पाकुड़
+,,,,,,,,20,Jharkhand,11,DUMKA,दुमका
+,,,,,,,,20,Jharkhand,12,DHANBAD,धनबाद
+,,,,,,,,20,Jharkhand,13,BOKARO,बोकारो
+,,,,,,,,20,Jharkhand,14,RANCHI,रांची
+,,,,,,,,20,Jharkhand,15,LOHARDAGA,लोहरदगा
+,,,,,,,,20,Jharkhand,16,GUMLA,गुमला
+,,,,,,,,20,Jharkhand,17,W.SINGHBHUM,पश्चिमी सिंहभूम
+,,,,,,,,20,Jharkhand,18,E. SINGHBHUM,पुर्बी सिंहभूम
+,,,,,,,,20,Jharkhand,19,LATEHAR,लातेहार
+,,,,,,,,20,Jharkhand,20,SIMDEGA,सिमडेगा
+,,,,,,,,20,Jharkhand,21,JAMTARA,जामताड़ा
+,,,,,,,,20,Jharkhand,24,KHUNTI,खूंटी
+,,,,,,,,21,Odisha,01,BARGARH,बरगढ़
+,,,,,,,,21,Odisha,02,JHARSUGUDA,झारसुगुडा
+,,,,,,,,21,Odisha,03,SAMBALPUR,संबलपुर
+,,,,,,,,21,Odisha,04,DEOGARH,देबगढ़
+,,,,,,,,21,Odisha,05,SUNDARGARH,सुंदरगढ़
+,,,,,,,,21,Odisha,06,KEONJHAR,क्योंझार
+,,,,,,,,21,Odisha,07,MAYURBHANJ,मयूरभंज
+,,,,,,,,21,Odisha,08,BALESHWAR,बालेश्वर
+,,,,,,,,21,Odisha,09,BHADRAK,भद्रक
+,,,,,,,,21,Odisha,10,KENDRAPADA,केंद्रपाड़ा
+,,,,,,,,21,Odisha,11,JAGATSINGHPUR,जगतसिंहपुर
+,,,,,,,,21,Odisha,12,CUTTACK,कटक
+,,,,,,,,21,Odisha,13,JAJPUR,जाजपुर
+,,,,,,,,21,Odisha,14,DHANKENAL,ढेंकनाल
+,,,,,,,,21,Odisha,15,ANGUL,अंगुल
+,,,,,,,,21,Odisha,16,NAYAGARH,नयागढ़
+,,,,,,,,21,Odisha,17,KHURDA,खोरढ़ा
+,,,,,,,,21,Odisha,18,PURI,पुरी
+,,,,,,,,21,Odisha,19,GANJAM,गंजम
+,,,,,,,,21,Odisha,20,GAJAPATI,गजपति
+,,,,,,,,21,Odisha,21,KANDHAMAL,कंधमाल
+,,,,,,,,21,Odisha,22,BOUDHA,बौद्ध
+,,,,,,,,21,Odisha,23,SUBARNAPUR,सुबरनपुर
+,,,,,,,,21,Odisha,24,BOLANGIR,बालांगीर
+,,,,,,,,21,Odisha,25,NUAPADA,नुआपाड़ा
+,,,,,,,,21,Odisha,26,KALAHANDI,कालाहांडी
+,,,,,,,,21,Odisha,27,RAYAGADA,रायगढ़
+,,,,,,,,21,Odisha,28,NAWRANGPUR,नबरंगपुर
+,,,,,,,,21,Odisha,29,KORAPUT,कोरापुट
+,,,,,,,,21,Odisha,30,MALKANGIRI,मल्कानगिरी
+,,,,,,,,22,Chattisgarh,01,KOREA,कोरिया
+,,,,,,,,22,Chattisgarh,02,SARGUJA,सरगुजा
+,,,,,,,,22,Chattisgarh,03,JASHPUR,जशपुर
+,,,,,,,,22,Chattisgarh,04,RAIGARH,रायगढ
+,,,,,,,,22,Chattisgarh,05,KORBA,कोरबा
+,,,,,,,,22,Chattisgarh,07,BILASPUR,बिलासपुर
+,,,,,,,,22,Chattisgarh,08,KABIRDHAM,कबीरधाम
+,,,,,,,,22,Chattisgarh,09,RAJNANDGAON,राजनंदगांव
+,,,,,,,,22,Chattisgarh,10,DURG,दुर्ग
+,,,,,,,,22,Chattisgarh,11,RAIPUR,रायपुर
+,,,,,,,,22,Chattisgarh,12,MAHASAMUND,महासमुंद
+,,,,,,,,22,Chattisgarh,13,DHAMTRI,धमतरी
+,,,,,,,,22,Chattisgarh,14,KANKER,कांकेर
+,,,,,,,,22,Chattisgarh,15,BASTER,बस्तर
+,,,,,,,,22,Chattisgarh,16,DANTEWARA,दंतेवाड़ा
+,,,,,,,,22,Chattisgarh,19,SUKMA,सुकमा
+,,,,,,,,22,Chattisgarh,20,KONDAN GAON,कोंडागांव
+,,,,,,,,22,Chattisgarh,21,BALODA BAZAR,बलोदा बाज़ार
+,,,,,,,,22,Chattisgarh,22,GARIYABAND,गरियाबंद
+,,,,,,,,22,Chattisgarh,23,BEMETARA,बेमेतारा
+,,,,,,,,22,Chattisgarh,24,BALOD,बालोद
+,,,,,,,,22,Chattisgarh,25,MUNGELI,मुंगेली
+,,,,,,,,22,Chattisgarh,26,SURAJPUR,सूरजपुर
+,,,,,,,,22,Chattisgarh,27,BALRAMPUR,बलरामपुर
+,,,,,,,,22,Chattisgarh,28,MC BHARATPUR,म.चि.भरतपुर
+,,,,,,,,22,Chattisgarh,29,S BILAIGARH,सा. भिलाईगढ़
+,,,,,,,,22,Chattisgarh,31,GORELA PENDRA,गोरेला पेण्ड्रा
+,,,,,,,,22,Chattisgarh,32,KC GANDAI,खै.छु.गंडई
+,,,,,,,,22,Chattisgarh,33,MM AMBAGARH CHOWKI,मो.मा.अम्बागढ़ चौकी
+,,,,,,,,23,Madhya Pradesh,01,SEOPUR,श्योपुर
+,,,,,,,,23,Madhya Pradesh,02,MURENA,मुरैना
+,,,,,,,,23,Madhya Pradesh,03,BHIND,भिंड
+,,,,,,,,23,Madhya Pradesh,04,GWALIOR,ग्वालियर
+,,,,,,,,23,Madhya Pradesh,05,DATIA,दतिया
+,,,,,,,,23,Madhya Pradesh,06,SHIVPURI,शिवपुरी
+,,,,,,,,23,Madhya Pradesh,07,GUNA,गुना
+,,,,,,,,23,Madhya Pradesh,08,TIKAMGARH,टीकमगढ़
+,,,,,,,,23,Madhya Pradesh,09,CHHATARPUR,छतरपुर
+,,,,,,,,23,Madhya Pradesh,10,PANNA,पन्ना
+,,,,,,,,23,Madhya Pradesh,11,SAGAR,सागर
+,,,,,,,,23,Madhya Pradesh,12,DAMOH,दमोह
+,,,,,,,,23,Madhya Pradesh,13,SATNA,सतना
+,,,,,,,,23,Madhya Pradesh,14,REWA,रीवा
+,,,,,,,,23,Madhya Pradesh,15,UMARIA,उमरिया
+,,,,,,,,23,Madhya Pradesh,16,SHAHDOL,शहडोल
+,,,,,,,,23,Madhya Pradesh,17,SIDHI,सीधी
+,,,,,,,,23,Madhya Pradesh,18,NEEMUCH,नीमच
+,,,,,,,,23,Madhya Pradesh,19,MANDSAUR,मंदसौर
+,,,,,,,,23,Madhya Pradesh,20,RATLAM,रतलाम
+,,,,,,,,23,Madhya Pradesh,21,UJJAIN,उज्जैन
+,,,,,,,,23,Madhya Pradesh,22,SHAJAPUR,शांजापुर
+,,,,,,,,23,Madhya Pradesh,23,DEWAS,देवास
+,,,,,,,,23,Madhya Pradesh,24,JHABUA,झाबुआ
+,,,,,,,,23,Madhya Pradesh,25,DHAR,धार
+,,,,,,,,23,Madhya Pradesh,26,INDORE,इंदौर
+,,,,,,,,23,Madhya Pradesh,27,KHARGONE,खरगोन
+,,,,,,,,23,Madhya Pradesh,28,BARWANI,बड़वानी
+,,,,,,,,23,Madhya Pradesh,29,KHANDWA,खंडवा
+,,,,,,,,23,Madhya Pradesh,30,RAJGARH,राजगढ़
+,,,,,,,,23,Madhya Pradesh,31,VIDISHA,विदिशा
+,,,,,,,,23,Madhya Pradesh,33,SEHORE,सीहोर
+,,,,,,,,23,Madhya Pradesh,34,RAISEN,रायसेन
+,,,,,,,,23,Madhya Pradesh,35,BETUL,बेतूल
+,,,,,,,,23,Madhya Pradesh,36,HARDA,हरदा
+,,,,,,,,23,Madhya Pradesh,37,HOSHANGABAD,होशंगाबाद
+,,,,,,,,23,Madhya Pradesh,38,KATNI,कटनी
+,,,,,,,,23,Madhya Pradesh,39,JABALPUR,जबलपुर
+,,,,,,,,23,Madhya Pradesh,40,NARSINGHPUR,नरसिंहपुर
+,,,,,,,,23,Madhya Pradesh,41,DINDORI,डिंडोरी
+,,,,,,,,23,Madhya Pradesh,42,MANDLA,मंडला
+,,,,,,,,23,Madhya Pradesh,43,CHHINDWARA,छिंदवाड़ा
+,,,,,,,,23,Madhya Pradesh,44,SEONI,सिवनी
+,,,,,,,,23,Madhya Pradesh,45,BALAGHAT,बालाघाट
+,,,,,,,,23,Madhya Pradesh,46,ASHOK NAGAR,अशोकनगर
+,,,,,,,,23,Madhya Pradesh,47,ANUP PUR,अनूपपुर
+,,,,,,,,23,Madhya Pradesh,48,BURHANPUR,बुरहानपुर
+,,,,,,,,23,Madhya Pradesh,49,ALIRAJPUR,अलीराजपुर
+,,,,,,,,23,Madhya Pradesh,50,SINGRAULI,सिंगरौली
+,,,,,,,,23,Madhya Pradesh,51,AGAR MALWA,आगर मालवा
+,,,,,,,,24,Gujarat,01,KACHCHH,कच्छ
+,,,,,,,,24,Gujarat,02,BANASKANTHA,बनस कंथा
+,,,,,,,,24,Gujarat,03,PATAN,पाटन
+,,,,,,,,24,Gujarat,04,MEHSANA,महेसाणा
+,,,,,,,,24,Gujarat,05,SABARKANTHA,साबरकांठा
+,,,,,,,,24,Gujarat,06,GANDHINAGAR,गांधीनगर
+,,,,,,,,24,Gujarat,07,AHMEDABAD,अहमदाबाद
+,,,,,,,,24,Gujarat,08,SURENDRANAGAR,सुरेंद्रनगर
+,,,,,,,,24,Gujarat,09,RAJKOT,राजकोट
+,,,,,,,,24,Gujarat,10,JAMNAGAR,जामनगर
+,,,,,,,,24,Gujarat,11,PORBANDAR,पोरबंदर
+,,,,,,,,24,Gujarat,12,JUNAGADH,जूनागढ़
+,,,,,,,,24,Gujarat,13,AMRELI,अमरेली
+,,,,,,,,24,Gujarat,14,BHAVNAGAR,भावनगर
+,,,,,,,,24,Gujarat,15,ANAND,आनंद
+,,,,,,,,24,Gujarat,16,KHEDA,खेड़ा
+,,,,,,,,24,Gujarat,17,PANCHMAHAL,पंच महल
+,,,,,,,,24,Gujarat,18,DOHAD,दोहद
+,,,,,,,,24,Gujarat,19,VADODARA,वडोदरा
+,,,,,,,,24,Gujarat,20,NARMADA,नर्मदा
+,,,,,,,,24,Gujarat,21,BHARUCH,भरूच
+,,,,,,,,24,Gujarat,22,SURAT,सूरत
+,,,,,,,,24,Gujarat,23,DANGS,डंग्स
+,,,,,,,,24,Gujarat,24,NAVSARI,नवसारी
+,,,,,,,,24,Gujarat,25,VALSAD,वलसाड
+,,,,,,,,24,Gujarat,26,TAPI,तापी
+,,,,,,,,24,Gujarat,27,ARVALLI,अरवल्ली
+,,,,,,,,24,Gujarat,28,BOTAD,बोतड़
+,,,,,,,,24,Gujarat,29,"CHHOTA
+UDEPUR",छोटा उदेपुर
+,,,,,,,,24,Gujarat,30,DEVBHUMI DWARKA,देवभूमि द्वारका
+,,,,,,,,24,Gujarat,31,GIR SOMNATH,गिर सोमनाथ
+,,,,,,,,24,Gujarat,32,MAHISAGAR,महिसागर
+,,,,,,,,24,Gujarat,33,MORBI,मोरबी
+,,,,,,,,27,Maharashtra,01,NANDURBAR,नंदुरबार
+,,,,,,,,27,Maharashtra,02,DHULE,धुले
+,,,,,,,,27,Maharashtra,03,JALGAON,जलगांव
+,,,,,,,,27,Maharashtra,04,BULDHANA,बुलडाणा
+,,,,,,,,27,Maharashtra,05,AKOLA,अकोला
+,,,,,,,,27,Maharashtra,06,WASIM,वाशिम
+,,,,,,,,27,Maharashtra,07,AMRAVATI,अमरावती
+,,,,,,,,27,Maharashtra,08,WARDHA,वर्धा
+,,,,,,,,27,Maharashtra,09,NAGPUR,नागपुर
+,,,,,,,,27,Maharashtra,10,BHANDARA,भंडारा
+,,,,,,,,27,Maharashtra,11,GONDIA,गोंदिया
+,,,,,,,,27,Maharashtra,12,GADCHIROLI,गढ़चिरौली
+,,,,,,,,27,Maharashtra,13,CHANDRAPUR,चंद्रपुर
+,,,,,,,,27,Maharashtra,14,YEOTMAL,यवतमाल
+,,,,,,,,27,Maharashtra,15,NANDED,नांदेड़
+,,,,,,,,27,Maharashtra,16,HINGOLI,हिंगोली
+,,,,,,,,27,Maharashtra,17,PARBHANI,परभानी
+,,,,,,,,27,Maharashtra,18,JALNA,जालना
+,,,,,,,,27,Maharashtra,19,C S NAGAR,छ सं नगर
+,,,,,,,,27,Maharashtra,20,NASIK,नासिक
+,,,,,,,,27,Maharashtra,21,THANE,थाणे
+,,,,,,,,27,Maharashtra,25,PUNE,पुणे
+,,,,,,,,27,Maharashtra,26,AHILYANAGAR,आहिल्यानगर
+,,,,,,,,27,Maharashtra,27,BEED,बीड
+,,,,,,,,27,Maharashtra,28,LATUR,लातूर
+,,,,,,,,27,Maharashtra,29,DHARASHIV,धाराशिव
+,,,,,,,,27,Maharashtra,30,SOLAPUR,सोलापुर
+,,,,,,,,27,Maharashtra,31,SATARA,सतारा
+,,,,,,,,27,Maharashtra,34,KOLHAPUR,कोल्हापुर
+,,,,,,,,27,Maharashtra,35,SANGALI,सांगली
+,,,,,,,,27,Maharashtra,36,PALGHAR,पालघर
+,,,,,,,,28,Andhra Pradesh,01,SRIKAKULAM,श्रीकाकुलम
+,,,,,,,,28,Andhra Pradesh,02,VIZIANAGARAM,विजयनगरम
+,,,,,,,,28,Andhra Pradesh,04,EAST GODAVARI,पूर्वी गोदावरी
+,,,,,,,,28,Andhra Pradesh,05,WEST GODAVARI,पश्चिम गोदावरी
+,,,,,,,,28,Andhra Pradesh,06,KRISHNA,कृष्णा
+,,,,,,,,28,Andhra Pradesh,07,GUNTUR,गुंटूर
+,,,,,,,,28,Andhra Pradesh,08,PRAKASAM,प्रकाशम
+,,,,,,,,28,Andhra Pradesh,09,S.P.S.NELLORE,नेल्लूर
+,,,,,,,,28,Andhra Pradesh,10,Y.S.R.DISTRICT,वाई॰एस॰आर॰ (कडप्पा)
+,,,,,,,,28,Andhra Pradesh,11,KURNOOL,करनूल
+,,,,,,,,28,Andhra Pradesh,12,ANATHAPURAM,अनंतपुर
+,,,,,,,,28,Andhra Pradesh,13,CHITTOOR,चित्तूर
+,,,,,,,,28,Andhra Pradesh,14,PALNADU,पलनाडु
+,,,,,,,,28,Andhra Pradesh,15,BAPTLA,बप्तला
+,,,,,,,,28,Andhra Pradesh,16,TIRUPATI,तिरुपति
+,,,,,,,,28,Andhra Pradesh,17,ANNAMAYYA,अन्नमय्या
+,,,,,,,,28,Andhra Pradesh,18,NANDYALA,नंदयाल
+,,,,,,,,28,Andhra Pradesh,19,SRI SATYA SAI,श्री सत्य साई
+,,,,,,,,28,Andhra Pradesh,20,ALLURI SEETHA RAMARAJU,अल्लुरी सीता रामराजु
+,,,,,,,,28,Andhra Pradesh,21,ANAKAPALLI,अनकापल्ली
+,,,,,,,,28,Andhra Pradesh,22,KONASEEMA,कोनसीमा
+,,,,,,,,28,Andhra Pradesh,23,ELURU,इलुरु
+,,,,,,,,28,Andhra Pradesh,24,KAKINADA,काकीनाड़ा
+,,,,,,,,28,Andhra Pradesh,25,PARVATHIPURAM MANYAM,पार्वतीपुरम मनयम
+,,,,,,,,28,Andhra Pradesh,26,NTR,एनटीआर
+,,,,,,,,29,Karnataka,01,BELGAVI,बेलगावी
+,,,,,,,,29,Karnataka,02,BAGALKOT,बागलकोट
+,,,,,,,,29,Karnataka,03,VIJAYAPURA,विजयपुरा
+,,,,,,,,29,Karnataka,04,KALABURGI,कलबूर्गी
+,,,,,,,,29,Karnataka,05,BIDAR,बीदर
+,,,,,,,,29,Karnataka,06,RAICHUR,रायचूर
+,,,,,,,,29,Karnataka,07,KOPPAL,कोप्पल
+,,,,,,,,29,Karnataka,08,GADAG,गाड़ग
+,,,,,,,,29,Karnataka,09,DHARWAD,धारवाड़
+,,,,,,,,29,Karnataka,10,UTTARA KANNADA,उत्तर कन्नड़
+,,,,,,,,29,Karnataka,11,HAVERI,हावेरी
+,,,,,,,,29,Karnataka,12,BELLARY,बेल्लारी
+,,,,,,,,29,Karnataka,13,CHITRADURGA,चित्रदुर्ग
+,,,,,,,,29,Karnataka,14,DAVANAGERE,दावणगेरे
+,,,,,,,,29,Karnataka,15,SHIVAMOGGA,शिमोगा
+,,,,,,,,29,Karnataka,16,UDUPI,उडुप्पी
+,,,,,,,,29,Karnataka,17,CHICKMAGALURU,चिकमगलूर
+,,,,,,,,29,Karnataka,18,TUMAKURU,तुमकुरु
+,,,,,,,,29,Karnataka,19,KOLAR,कोलार
+,,,,,,,,29,Karnataka,21,BENGALURU(R),बंगलुरु(ग्रामीण)
+,,,,,,,,29,Karnataka,22,MANDYA,मंड्या
+,,,,,,,,29,Karnataka,23,HASSAN,हसन
+,,,,,,,,29,Karnataka,24,DAKSHINA KANNADA,दक्षिण कन्नड़
+,,,,,,,,29,Karnataka,25,KODAGU,कोडागू
+,,,,,,,,29,Karnataka,26,MYSURU,मैसूर
+,,,,,,,,29,Karnataka,27,CHAMARAJANAGAR,चामराजनगर
+,,,,,,,,29,Karnataka,28,RAMNAGARA,रामनगरा
+,,,,,,,,29,Karnataka,29,CHIKKABALLAPURA,चिक्कबल्लपुर
+,,,,,,,,29,Karnataka,30,YADGIR,यादगीर
+,,,,,,,,29,Karnataka,31,VIJAYANAGARA,विजयनगर
+,,,,,,,,32,Kerala,01,KASARGOD,कासरगोड
+,,,,,,,,32,Kerala,02,KANNUR,कन्नूर
+,,,,,,,,32,Kerala,03,WAYANAD,वायनाड़
+,,,,,,,,32,Kerala,04,KOZHIKODE,कोझीकोड
+,,,,,,,,32,Kerala,05,MALAPURAM,मलप्पुरम
+,,,,,,,,32,Kerala,06,PALAKKAD,पलक्कड़
+,,,,,,,,32,Kerala,07,THRISSUR,त्रिशूर
+,,,,,,,,32,Kerala,08,ERNAKULAM,एर्नाकुलम
+,,,,,,,,32,Kerala,09,IDUKKI,इडुक्की
+,,,,,,,,32,Kerala,10,KOTTAYAM,कोट्टायम
+,,,,,,,,32,Kerala,11,ALAPPUZHA,अलाप्पुझा
+,,,,,,,,32,Kerala,12,PATHANAMTHITTA,पथानामथिट्टा
+,,,,,,,,32,Kerala,13,KOLLAM,कोल्लम
+,,,,,,,,32,Kerala,14,THIRUVANANTHAPURAM,तिरूवनंतपुरम
+,,,,,,,,33,Tamil Nadu,01,THIRUVALLUR,तिरूवल्लुर
+,,,,,,,,33,Tamil Nadu,03,KANCHEEPURAM,कांचीपुरम
+,,,,,,,,33,Tamil Nadu,04,VELLORE,वेल्लोर
+,,,,,,,,33,Tamil Nadu,05,DHARMAPURI,धर्मपुरी
+,,,,,,,,33,Tamil Nadu,06,THIRUVANNAMALAI,तिरुवन्नामलाई
+,,,,,,,,33,Tamil Nadu,07,VILLUPURAM,विलुप्पुरम
+,,,,,,,,33,Tamil Nadu,08,SALEM,सलेम
+,,,,,,,,33,Tamil Nadu,09,NAMAKKAL,नमक्कल
+,,,,,,,,33,Tamil Nadu,10,ERODE,इरोड
+,,,,,,,,33,Tamil Nadu,12,COIMBATORE,कोयम्बटूर
+,,,,,,,,33,Tamil Nadu,13,DINDIGUL,डिंडीगुल
+,,,,,,,,33,Tamil Nadu,14,KARUR,करूर
+,,,,,,,,33,Tamil Nadu,15,TIRUCHIRAPALLI,तिरुचिरापल्ली
+,,,,,,,,33,Tamil Nadu,16,PERAMBALUR,पेरम्बलूर
+,,,,,,,,33,Tamil Nadu,17,ARIYALUR,अरियल्लुर
+,,,,,,,,33,Tamil Nadu,18,CUDDALORE,कुड्डालोर
+,,,,,,,,33,Tamil Nadu,19,NAGAPATTINAM,नागापट्टिनम
+,,,,,,,,33,Tamil Nadu,20,THIRUVARUR,तिरुवरुर
+,,,,,,,,33,Tamil Nadu,21,THANJAVUR,तंजावुर
+,,,,,,,,33,Tamil Nadu,22,PUDUKOTTAI,पुदुक्कोट्टई
+,,,,,,,,33,Tamil Nadu,23,SIVAGANGAI,शिवगंगा
+,,,,,,,,33,Tamil Nadu,24,MADURAI,मदुरै
+,,,,,,,,33,Tamil Nadu,25,THENI,थेनी
+,,,,,,,,33,Tamil Nadu,26,VIRUDHUNAGAR,विरुद्धनगर
+,,,,,,,,33,Tamil Nadu,27,RAMANATHAPURAM,रामनाथपुरम
+,,,,,,,,33,Tamil Nadu,28,THOOTHUKUDI,थूथुक्कुडी
+,,,,,,,,33,Tamil Nadu,29,TIRUNELVELI,तिरुनेलवेली
+,,,,,,,,33,Tamil Nadu,30,KANYAKUMARI,कन्याकुमारी
+,,,,,,,,33,Tamil Nadu,31,KRISHNAGIRI,कृष्णागिरि
+,,,,,,,,33,Tamil Nadu,32,THIRUPPUR,तिरुपूर
+,,,,,,,,33,Tamil Nadu,33,CHENGALPATTU,चेंगलपट्टू
+,,,,,,,,33,Tamil Nadu,34,KALLAKURICHI,कलीकुरिची
+,,,,,,,,33,Tamil Nadu,35,RANIPET,रानीपेट
+,,,,,,,,33,Tamil Nadu,36,TIRUPATHUR,तिरुपातुर
+,,,,,,,,33,Tamil Nadu,37,TENKASI,तेनकासी
+,,,,,,,,33,Tamil Nadu,38,MYLADUTHURAI,मइलादुथुरई
+,,,,,,,,34,Puducherry,02,PUDUCHERRY,पुडुचेरी
+,,,,,,,,34,Puducherry,04,KARAIKAL,कराईकल
+,,,,,,,,36,Telangana,01,ADILABAD,आदिलाबाद
+,,,,,,,,36,Telangana,02,KOMARAM BHEEM,कोमराम भीम
+,,,,,,,,36,Telangana,03,MANCHERIAL,मंचेरियाल
+,,,,,,,,36,Telangana,04,NIRMAL,निर्मल
+,,,,,,,,36,Telangana,05,NIZAMABAD,निजामाबाद
+,,,,,,,,36,Telangana,06,JAGTIAL,जागतीअल
+,,,,,,,,36,Telangana,07,PEDDAPALLI,पेड्डापल्ली
+,,,,,,,,36,Telangana,08,JAYASHANKAR,जयशंकर
+,,,,,,,,36,Telangana,09,BHADRADRI,भद्राद्री
+,,,,,,,,36,Telangana,10,MAHABUBABAD,महबूबाबाद
+,,,,,,,,36,Telangana,11,WARANGAL RURAL,वारंगल (ग्रामीण)
+,,,,,,,,36,Telangana,12,HANUMAKONDA,हनुमाकोंडा
+,,,,,,,,36,Telangana,13,KARIMNAGAR,करीमनगर
+,,,,,,,,36,Telangana,14,RAJANNA,राजन्ना
+,,,,,,,,36,Telangana,15,KAMAREDDY,कामारेड्डी
+,,,,,,,,36,Telangana,16,SANGAREDDY,संगारेड्डी
+,,,,,,,,36,Telangana,17,MEDAK,मेडक
+,,,,,,,,36,Telangana,18,SIDDIPET,सिद्धिपेट
+,,,,,,,,36,Telangana,19,JANGAON,जनगाँव
+,,,,,,,,36,Telangana,20,YADADRI,यदाद्रि
+,,,,,,,,36,Telangana,23,RANGAREDDY,रंगारेड्डी
+,,,,,,,,36,Telangana,24,VIKARABAD,विकारावाद
+,,,,,,,,36,Telangana,25,MAHBUBNAGAR,महबूबनगर
+,,,,,,,,36,Telangana,26,JOGULAMBA,जोगुलबा
+,,,,,,,,36,Telangana,27,WANAPARTHY,वनापर्थी
+,,,,,,,,36,Telangana,28,NAGARKURNOOL,नगरकुरनूल
+,,,,,,,,36,Telangana,29,NALGONDA,नलगोंडा
+,,,,,,,,36,Telangana,30,SURYAPET,सूर्यापेट
+,,,,,,,,36,Telangana,31,KHAMMAM,खम्मम
+,,,,,,,,36,Telangana,33,Narayanpet,नारायणपेट
