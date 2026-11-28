@@ -324,3 +324,19 @@ add the schedules to the validated CSVs.
 
 **Files**: config.toml, core/paths.py, ui/table.py, modules/m06_validation/service.py, page.py,
 tests/test_m03_to_m06.py, README §2.1, Module 6.
+
+## 2026-11-28 — Module 4: season dropdown and season filter
+
+**What / why**: owner asked for a season dropdown in Generate NR, applied as a filter in code.
+- `m04.service.generate(state, year, today, season=None)` filters the joined CR_RC7 rows with
+  Module 3's `for_season()` (Master List SEASONCODE, leading zeros ignored) before building the lists;
+  `None` = all seasons (previous behaviour). `seasons()` is reused from Module 3.
+- Output: all seasons stay in `<date>/`; one season goes to `<date>/Season_<code>/` (new `[files]
+  nr_season_dir = "Season_{season}"`; `paths.nr_dir/central_nr_file/state_nr_file` take an optional season),
+  so a season run does not overwrite the all-season files of the same day.
+- UI: Season card (All seasons + each season; single-season states preselect it) like Module 3; list
+  captions show the season; changing the season clears the lists.
+- Sample (Tamil Nadu): all 30 central / 70 state; Kharif 9 / 22; Rabi 21 / 48. New test (25 pass).
+
+**Files**: config.toml, core/paths.py, modules/m04_nr/service.py, page.py, tests/test_m03_to_m06.py,
+README §5 tree, Module 4, §9.

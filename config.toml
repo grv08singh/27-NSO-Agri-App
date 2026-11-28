@@ -27,6 +27,7 @@ masterlist         = "MasterList_{state}_{year}.csv"
 control_register   = "CR_RC7.csv"
 central_nr         = "Central_NR.csv"
 state_nr           = "State_NR.csv"
+nr_season_dir      = "Season_{season}"              # NR of one season: <date>/Season_<code>/ (Module 4)
 validated_dir      = "validated"
 validation_failed  = "validation_failed.csv"
 ignored_errors     = "ignored_errors.csv"           # errors the user chose to ignore (Module 6)

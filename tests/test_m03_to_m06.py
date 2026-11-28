@@ -94,6 +94,22 @@ def test_nr_lists(data):
     assert list(saved.columns) == m4.CENTRAL_COLUMNS and saved.at[0, "CROP_NM"] == "SUGARCANE"
 
 
+def test_nr_per_season(data):
+    ml = repo.load_masterlist(ST, YR)
+    rabi = ml.iloc[[2]].assign(SEASONCODE="4", SEASONNAME="RABI", EXPTID="133010114009", SELORDER="09")
+    rabi["UID"] = [ml_uid(r) for r in rabi.to_dict("records")]
+    repo.save(pd.concat([ml, rabi], ignore_index=True), paths.masterlist_file(ST, YR))
+    day = date(2026, 11, 28)
+    assert len(m4.generate(ST, YR, day).central) == 2                         # all seasons
+    kharif = m4.generate(ST, YR, day, season="01")                            # leading zero ignored
+    assert kharif.central.SEASONCODE.tolist() == ["1"] and len(kharif.state) == 1
+    assert kharif.folder == paths.nr_dir(ST, YR, day, "1") and kharif.folder.name == "Season_1"
+    rabi_res = m4.generate(ST, YR, day, season="4")
+    assert rabi_res.central.SELORDER.tolist() == ["09"] and rabi_res.state.empty
+    assert paths.central_nr_file(ST, YR, day).exists()                         # all-season file kept
+    assert repo.load_cached(paths.central_nr_file(ST, YR, day, "4")).SELORDER.tolist() == ["09"]
+
+
 def test_search_view_edit_export(data):
     found = m5.search(ST, YR, {"CROPCODE": "1400", "VILL": "1"})
     assert sorted(found.RECEIVED) == ["No", "Yes", "Yes"]          # SELORDER 01 rows; '1' matches '01'

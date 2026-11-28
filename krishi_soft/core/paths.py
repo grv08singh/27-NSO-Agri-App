@@ -89,16 +89,18 @@ def control_register_file(state: str, year: str) -> Path:
 
 
 # ---------------------------------------------------------------- a04 NR
-def nr_dir(state: str, year: str, day: date) -> Path:
-    return _art("nr") / safe_name(state) / year / day.isoformat()
+def nr_dir(state: str, year: str, day: date, season: str | None = None) -> Path:
+    """<date>/ for all seasons; <date>/Season_<code>/ when the NR is generated for one season."""
+    d = _art("nr") / safe_name(state) / year / day.isoformat()
+    return d / _s().files["nr_season_dir"].format(season=safe_name(season)) if season else d
 
 
-def central_nr_file(state: str, year: str, day: date) -> Path:
-    return nr_dir(state, year, day) / _s().files["central_nr"]
+def central_nr_file(state: str, year: str, day: date, season: str | None = None) -> Path:
+    return nr_dir(state, year, day, season) / _s().files["central_nr"]
 
 
-def state_nr_file(state: str, year: str, day: date) -> Path:
-    return nr_dir(state, year, day) / _s().files["state_nr"]
+def state_nr_file(state: str, year: str, day: date, season: str | None = None) -> Path:
+    return nr_dir(state, year, day, season) / _s().files["state_nr"]
 
 
 # ---------------------------------------------------------------- a05 schedule print / edits

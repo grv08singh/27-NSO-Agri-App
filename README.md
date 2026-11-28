@@ -92,7 +92,8 @@ All folder and file names below come from **`config.toml`** (§2.1); the code ne
 │   ├── a01_MasterList_db/<State>/MasterList_<State>_<YYYY-YY>.csv
 │   ├── a02_imported_Schedules/<State>/<YYYY-YY>/Sch20RC7.csv, Sch20Block*.csv
 │   ├── a03_Control_Register/<State>/<YYYY-YY>/CR_RC7.csv
-│   ├── a04_NR/<State>/<YYYY-YY>/<YYYY-MM-DD>/Central_NR.csv, State_NR.csv
+│   ├── a04_NR/<State>/<YYYY-YY>/<YYYY-MM-DD>/Central_NR.csv, State_NR.csv   (all seasons)
+│   │                                        └── Season_<code>/Central_NR.csv, State_NR.csv   (one season)
 │   ├── a05_Schedule_print/<State>/<YYYY-YY>/<UID>.docx, edit_log.csv
 │   ├── a06_validation/<State>/<YYYY-YY>/validated/…, validation_failed.csv
 │   └── z99_logs/                   #   <timestamp>_masterlist_errors.csv, _schedule_import_errors.csv
@@ -377,10 +378,15 @@ seasons** — Module 4 uses it). Sample: Tamil Nadu Central Kharif 640 planned /
 ### Module 4 — Generate NR  `m04_nr/`
 
 **Purpose** Lists of non-received schedules.
-**UI** Tile *Generate NR* → both lists on screen + **Open folder** button (`os.startfile`).
-**Input** Same as Module 3 (calls `m03.service.build_cr_rc7()` and refreshes `CR_RC7.csv`).
+**UI** **Season** dropdown (*All seasons* + every `SEASONCODE · SEASONNAME` of the state's Master List,
+same list as Module 3; preselected when the state has only one season) + tile *Generate NR* → both lists
+on screen, captioned with the season + **Open folder** button (`os.startfile`). Changing the season clears
+the lists until *Generate NR* is clicked again.
+**Input** Same as Module 3 (calls `m03.service.build_cr_rc7()` and refreshes `CR_RC7.csv`, all seasons).
 
-**Process**
+**Process** `generate(state, year, today, season=None)`
+- Season filter (in code, `m03.service.for_season`): Master List `SEASONCODE` = selected code, leading
+  zeros ignored; `None` = all seasons.
 - NR rows = joined rows where `RC` is blank (finding F5).
 - Central: `SAMPLE == 1`, columns `SEASONCODE, RONAME, CROPCODE, CROP_NM, DISTRICT, DISTRICTNAME, SELORDER, EXPT`,
   sorted by `SEASONCODE, RONAME, CROPCODE, DISTRICT, SELORDER, EXPT`.
@@ -390,8 +396,11 @@ seasons** — Module 4 uses it). Sample: Tamil Nadu Central Kharif 640 planned /
   generated**, so corrections to crop_info appear without re-importing; blank when the crop is not
   listed. `DISTRICTNAME` comes from the Master List.
 
-**Output** `artifacts/a04_NR/<State>/<YYYY-YY>/<YYYY-MM-DD>/Central_NR.csv` and `State_NR.csv`
-(a re-run on the same day overwrites that day's files).
+**Output** `artifacts/a04_NR/<State>/<YYYY-YY>/<YYYY-MM-DD>/Central_NR.csv` and `State_NR.csv` for all
+seasons; for one season in the sub-folder `Season_<code>/` (name from `[files] nr_season_dir` in
+config.toml), so season and all-season lists of the same day do not overwrite each other. A re-run on the
+same day for the same choice overwrites those files. Sample (Tamil Nadu): all 30 central / 70 state =
+Kharif 9 / 22 + Rabi 21 / 48.
 
 ### Module 5 — View and Edit Schedules  `m05_view_edit/`
 
@@ -559,7 +568,7 @@ design; **items marked ❓ need the owner's confirmation**.
 | M2 Import Schedules (mdb) | ✅ | ✅ | sample `.mdb` |
 | M2 Import Schedules (Excel) | ⏸ later | stub | — |
 | M3 Control Register | ✅ | ✅ | ✅ |
-| M4 Generate NR | ✅ | ✅ | ✅ |
+| M4 Generate NR (season filter) | ✅ | ✅ | ✅ |
 | M5 View / Edit / Export | ✅ | ✅ | ✅ |
 | M6 Validate Schedules | ✅ | ✅ | ✅ |
 | M7 Estimate Preparation | 🟡 awaiting spec | placeholder page | — |
