@@ -674,3 +674,48 @@ Stored gzip-compressed (this session: 36.6 MB → 17.8 MB) to stay under GitHub'
 decompressed content identical to the live transcript; `restore` into a temporary `CLAUDE_CONFIG_DIR` recreated
 the 36.6 MB `.jsonl` in `projects/D--05-GIT-27-NSO-Agri-App/`; a second restore skips up-to-date files.
 Not committed: the repository is public and a session holds the whole conversation — owner to decide.
+
+## 2026-11-30 — Module 7 for cotton (whole module from 7.1, 2- / 4-picking, ratio vs regression)
+
+**Asked** (owner): design and develop Module 7 for cotton. 7.1: a cotton crop code ticks all cotton codes and
+hides the others (and the other way round); radio 2-picking / 4-picking and a Ginning Ratio box must be set
+before Submit, which runs the complete Module 7; no district area. Input validated Sch20Block5p2 + Sch20RC7.
+Reverse engineer `test-data/04_estimate/Cotton-4-picking/KH_4_Picking_Cotton_Estimate.xlsx` (4-picking; 2-picking
+= the first 2 pickings as weight 1), regression and ratio method, the lower % S.E. wins. Tabs BD-Cotton_A,
+BD-Cotton_B, Prev_year_details, Calculations, Information Accompanying, T-test, Confidential, saved in reverse
+order into <Crop_cd>_<Season_Nm>_<Crop_Nm>.xlsx with the reference workbook's layout, fonts, sizes, formats and
+scaling; Prev_year_details fetched from past estimates or typed, saved to the previous years with NEXT. Rows in
+All_Est_Values.csv (SAMPLES 4 = Combined) and All_Crops.csv (SAMPLE_CODE 4, SAMPLE Combined).
+
+**Reverse engineering**: the workbook (8 sheets, 24,120 formulas in `cal`) dumped cell by cell (values, formulas
+and cached results, styles) and its formulas reduced to column patterns. `cal` = one row per plot (A rows 2-307,
+B rows 308-757): weights, squares and products, counts, yield classes, m/l/r/nr flags, ancillary / condition /
+reason flags; `Cotton` = the statistics (prototype reproduced all 21 cached values from the TN 2025-26 data:
+the template's data is this season's cotton — 30 A and 80 B plots, na 26, nb 78). Found: B plots' ancillary flags
+read two columns off (E16); T-test E/G too narrow (E17); E19/E20 check (E19); conf(p) fractions are text boxes.
+
+**Decisions**: (1) the Excel sheets are written into a template made once from the reference workbook
+(`tools/make_cotton_template.py` → `resources/cotton_estimate_template.xlsx`: `cal` and formulas removed, BD
+sheets cut to their two style rows, renamed and ordered) so layout / fonts / formats / print set-up are the
+original's; values computed in Python (Excel ROUND = `ttest.xround`), no formulas in the saved book. (2) The
+screen draws each tab from the saved sheet (`core/sheet_form.py`: print area, merges, widths, heights, hidden
+rows / columns, fonts incl. italic and colour, fills with theme colours and tint, the line of every side,
+alignment, wrap, number formats, Excel-like text overflow) — what is shown is what is saved; `FormSheet` gained
+per-cell font family / italic / per-side borders / vertical alignment / wrap / colour. (3) Crop code 12 (COTTON_A)
+and name COTTON for the files (E18); statuses from the schedules (E20). (4) 7.2 – 7.4 do not list cotton.
+
+**Files**: `krishi_soft/modules/m07_estimates/{cotton,cotton_book,page_cotton}.py` (new), `page_prepare.py`
+(cotton bar, tick rules, Submit gating, cotton tabs), `page_common.py` (TickGrid show_only / set_enabled; cotton
+left out of 7.2 – 7.4), `selection.py` (`is_cotton`, `cotton_ticks`, message), `krishi_soft/core/sheet_form.py`
+(new), `krishi_soft/core/cells.py`, `krishi_soft/ui/form_grid.py`, `krishi_soft/ui/theme.py` (Card.TRadiobutton),
+`krishi_soft/core/paths.py` + `config.toml` (`cotton_template`), `tools/make_cotton_template.py`,
+`resources/cotton_estimate_template.xlsx`, `tests/test_m07_cotton.py`, `README.md` (layout, config, 7.1, Module 7
+for cotton, §8 E16–E20, §9).
+
+**Verification**: 39 tests pass (new: the reference workbook's BD data → every statistic of sheet Cotton and
+the counts of info(p); composite factor 0.99 → ratio 5781 / %SE 5.22 vs regression 5635 / 5.33 → Ratio; tick
+rules; whole flow on files: 32 plots incl. one lost, workbook name and sheet order, print set-up kept, BD rows
+and print area, All_Est_Values / All_Crops rows, previous-year values saved and fetched back, 2-picking weights).
+Sandbox in the app (TN 2025-26 KHARIF): tick rules and Submit gating; Submit → 7 tabs drawn like the reference
+sheets; conversion factor typed on Prev_year_details → NEXT → lint 5781 kg/ha, ratio method, % S.E. 5.22;
+Excel exports the 7 sheets in order (10 pages).

@@ -86,7 +86,9 @@ class GridTable(tk.Frame):
         if key in self.vars:
             return self.vars[key].get().strip()
         w = self.widgets.get(key)
-        return w.cget("text") if w is not None else ""
+        if w is None:
+            return ""
+        return w.label_text if hasattr(w, "label_text") else w.cget("text")
 
     def set(self, key: str, text) -> None:
         text = "" if text is None else str(text)
@@ -148,12 +150,13 @@ class FormSheet(GridTable):
         self._fonts: dict[tuple, tkfont.Font] = {}
         self._used_rows = self._used_cols = 0
 
-    def _font_for(self, size: int, bold: bool, underline: bool, family: str | None = None) -> tkfont.Font:
+    def _font_for(self, size: int, bold: bool, underline: bool, family: str | None = None,
+                  italic: bool = False) -> tkfont.Font:
         family = family or FONT
-        key = (family, size, bold, underline)
+        key = (family, size, bold, underline, italic)
         if key not in self._fonts:
-            self._fonts[key] = tkfont.Font(family=family, size=size, weight="bold" if bold else "normal",
-                                           underline=underline)
+            self._fonts[key] = tkfont.Font(family=family, size=max(5, round(size)), weight="bold" if bold else "normal",
+                                           underline=underline, slant="italic" if italic else "roman")
         return self._fonts[key]
 
     def build_form(self, form) -> None:
@@ -189,31 +192,47 @@ class FormSheet(GridTable):
     def _form_cell(self, cell: Cell, size: int, px: int) -> tk.Widget:
         st = style_of(cell)
         form = self._form
-        font = self._font_for(size + st["size"], st["bold"], st["underline"], form.font_name)
+        font = self._font_for(size + st["size"], st["bold"], st["underline"], st["font"] or form.font_name,
+                              st["italic"])
         bg = "#" + st["fill"] if st["fill"] else "#FFFFFF"
+        fg = "#" + st["fg"] if st["fg"] else "#000000"
         justify = {"w": "left", "e": "right"}.get(cell.anchor, "center")
-        anchor = cell.anchor if form.valign != "top" else {"w": "nw", "e": "ne"}.get(cell.anchor, "n")
-        wrap = max(20, px - 8) if form.wrap else 0
+        valign = st["valign"] or form.valign
+        anchor = {("top", "w"): "nw", ("top", "e"): "ne", ("top", "center"): "n",
+                  ("bottom", "w"): "sw", ("bottom", "e"): "se", ("bottom", "center"): "s"}.get(
+            (valign, cell.anchor), cell.anchor)
+        wrap_on = form.wrap if st["wrap"] is None else st["wrap"]
+        wrap = max(20, px - 8) if wrap_on else 0
         thick = 2 if st["weight"] == "medium" else 1
         if cell.edit:
             var = tk.StringVar(value=cell.text)
             e = tk.Entry(self, textvariable=var, width=1, font=font, justify=justify, background=bg, relief="flat",
                          borderwidth=0, highlightthickness=1, highlightbackground=FORM_LINE,
-                         highlightcolor=P["primary"], insertbackground=P["text"])
+                         highlightcolor=P["primary"], insertbackground=P["text"], foreground=fg)
             e.bind("<KeyRelease>", lambda _e, k=cell.key: self.on_edit and self.on_edit(k))
             for ev in ("<FocusOut>", "<Return>"):
                 e.bind(ev, lambda _e, k=cell.key: self.on_commit and self.on_commit(k))
             self.vars[cell.key] = var
             return e
+        if st["border"] == "sides":                              # each side's own line (a box from an Excel sheet)
+            w = {"thin": 1, "medium": 2, "thick": 3}
+            sides = st["sides"] or {}
+            l, r, t_, b = (w.get(sides.get(k), 0) for k in ("l", "r", "t", "b"))
+            holder = tk.Frame(self, background="#000000" if sides else bg, highlightthickness=0, borderwidth=0)
+            tk.Label(holder, text=cell.text, background=bg, foreground=fg, font=font, anchor=anchor, justify=justify,
+                     wraplength=wrap, padx=2, pady=0, borderwidth=0).place(
+                x=l, y=t_, relwidth=1, relheight=1, width=-(l + r), height=-(t_ + b))
+            holder.label_text = cell.text
+            return holder
         if st["border"] in ("bottom", "top", "tb"):              # a line under / over the text (fraction, rule)
             holder = tk.Frame(self, background=bg)
             for side in (("top", "bottom") if st["border"] == "tb" else (st["border"],)):
                 tk.Frame(holder, background="#000000", height=thick).pack(side=side, fill="x")
-            tk.Label(holder, text=cell.text, background=bg, foreground="#000000", font=font, anchor=anchor,
+            tk.Label(holder, text=cell.text, background=bg, foreground=fg, font=font, anchor=anchor,
                      justify=justify, wraplength=wrap, padx=3, pady=0).pack(fill="both", expand=True)
             holder.label_text = cell.text
             return holder
-        return tk.Label(self, text=cell.text, width=1, background=bg, foreground="#000000", font=font,
+        return tk.Label(self, text=cell.text, width=1, background=bg, foreground=fg, font=font,
                         anchor=anchor, justify=justify, wraplength=wrap, padx=3, pady=1,
                         borderwidth=0, highlightthickness=1 if st["border"] == "box" else 0,
                         highlightbackground=FORM_LINE, highlightcolor=FORM_LINE)

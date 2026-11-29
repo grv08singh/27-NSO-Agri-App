@@ -89,6 +89,7 @@ All folder and file names below come from **`config.toml`** (§2.1); the code ne
 ├── tools/create_shortcut.ps1       # creates the double-click Krishi-Soft.lnk shortcuts
 ├── resources/as20.docx             # Schedule 2.0 print template (copied from test-data/06_…)
 ├── resources/krishi_soft.ico       # app / shortcut icon
+├── resources/cotton_estimate_template.xlsx  # layout of the cotton workbook (tools/make_cotton_template.py)
 ├── Import_MasterList/              # INPUT drop folder for Module 1 (*.xlsx, *.xls, *.csv)
 ├── Import_Schedules/               # INPUT drop folder for Module 2 (*.mdb, *.accdb; Excel later)
 ├── artifacts/                      # ALL app-generated data (git-ignored except a00_common_db)
@@ -116,7 +117,7 @@ All folder and file names below come from **`config.toml`** (§2.1); the code ne
 |---|---|---|
 | `[folders]` | `import_masterlist, import_schedules, artifacts, resources, logs` | top-level folders; relative paths resolve against the folder holding `config.toml`; absolute paths are allowed (e.g. a shared drive) |
 | `[artifacts]` | `common_db, masterlist_db, imported_schedules, control_register, nr, schedule_print, validation, estimates, run_reports` | sub-folders of `artifacts` |
-| `[files]` | `crop_info, district_info, state_info, masterlist ({state},{year}), control_register, central_nr, state_nr, nr_season_dir ({season}), validated_dir, validation_failed, ignored_errors, all_est_values, district_area, crop_workbook ({crop_cd},{season_name},{crop_nm}), crop_pdf ({crop_cd},{season_name},{crop_nm}), all_crops, edit_log, schedule_docx ({uid}), schedule_template, app_log` | file names / patterns |
+| `[files]` | `crop_info, district_info, state_info, masterlist ({state},{year}), control_register, central_nr, state_nr, nr_season_dir ({season}), validated_dir, validation_failed, ignored_errors, all_est_values, district_area, crop_workbook ({crop_cd},{season_name},{crop_nm}), crop_pdf ({crop_cd},{season_name},{crop_nm}), all_crops, edit_log, schedule_docx ({uid}), schedule_template, cotton_template, app_log` | file names / patterns |
 | `[import]` | `masterlist_patterns, schedule_patterns` | which files the import buttons pick up |
 
 To run against another data location, copy `config.toml`, edit it, and start with
@@ -556,8 +557,9 @@ until NEXT is pressed again):
 | Compiled Data | report `BASIC DATA` | header + cf; YIELD, VARIANCE, AREA, PLANNED, ANALYSED, id (state+season+sample+crop+year) |
 
 Labels as in Access: a single selection (one sample, one crop code) is sample CENTRAL / STATE with its
-CROPNAME; anything else is COMBINED, sample `12`, crop `<CROP_CD>00`. Not yet built: cotton (CROP_NM contains
-COTTON) and Kerala whole-year crops — refused with a message (brief: "designed later").
+CROPNAME; anything else is COMBINED, sample `12`, crop `<CROP_CD>00`. Cotton (CROP_NM / CROPNAME contains
+COTTON) has its own procedure — see *Module 7 for cotton* below. Not yet built: Kerala whole-year crops — refused
+with a message (brief: "designed later").
 
 **Input** Master List (planned rows of the selection) + imported Sch20RC7 (receipt status `STAGIN`, `REJ`)
 + **validated** Sch20RC7 (values: `QTYP`→NETWEIGHT, `STYPE, IRR, FERTC, MANUR, PEST, CROPCON, AFFECT`) +
@@ -720,6 +722,69 @@ set-up of conf('P): A4 landscape, scale 90 %, margins 0 (header / footer 0.51"),
 vertically, print area B3:W29, Page Break Preview at 85 % (an older *Confidential Sheet* is removed); the remarks in `All_Crops.csv` (`CONF_REASONS`, `CONF_REMARKS` on every estimate row of the crop) and
 shown again next time.
 
+#### Module 7 for cotton — `cotton.py`, `cotton_book.py`, `page_cotton.py` (from 7.1)
+
+Port of `test-data/04_estimate/Cotton-4-picking/KH_4_Picking_Cotton_Estimate.xlsx` (sheets `cal`, `Cotton`,
+`info(p)`, `T-test`, `conf(p)`; its 24,000 formulas re-implemented, Excel ROUND). Verified on the workbook's own
+data: every statistic of sheet Cotton (Σx' 148475, x̄ 5711, ȳ 6352, R 1.112, X̄ 5251, SXx, SYy, SXY, S²x, S²y,
+S²xy, r 0.91, t 10.81, yR 5839.11, V(yR) 92956, y(RT) 5692.21, V(yRT) 92199 …) and the receipt, yield-class,
+crop-condition and reasons counts of info(p).
+
+**7.1 selection** (`selection.cotton_ticks`): ticking any cotton crop code ticks all cotton codes of the season
+(COTTON_A and COTTON_B, e.g. 1211, 1212, 5511, 5512) and hides the other crops; unticking a cotton code unticks
+all cotton and shows every crop again; ticking another crop hides the cotton codes. Cotton takes both samples
+("Combined": the sample boxes are ticked and locked). A **Cotton** bar appears: radio buttons *2-picking* /
+*4-picking* and the **Ginning Ratio** box; **Submit** is enabled only when both are given. Submit runs the whole
+of Module 7 for cotton; there is no district area. 7.2 – 7.4 do not list cotton.
+
+**Plots** (Master List of both samples, imported Sch20RC7 status, validated Sch20RC7 flags, validated
+**Sch20Block5p2** picking weights, kg → g):
+- A-type (COTTON_A codes): **x** = weight of the first 2 or 4 pickings (SRL 1..2 / 1..4 — "Gross 2 / 4
+  (picking)"), **y** = all pickings (the `Total` row SRL 99, else the sum); B-type (COTTON_B): one weight, all
+  pickings.
+- not weighed: `m` missed (STAGIN 2), `l` lost (3), `r` rejected (REJ 1), `nr` not received (no schedule;
+  harvested but not validated or without a picking weight — warned).
+
+**Calculations** (sheet Cotton; na, nb = weighed A, B plots; N = na + nb):
+x̄ = R(Σx/na), ȳ = R(Σy/na), R = R(ȳ/x̄, 3), R² = R(R², 2), X̄ = R((Σx + Σxb)/N); SXx = Σx² − R((Σx)²/na),
+SYy, SXY likewise; S²x = R(SXx/(na−1)), S²y, S²xy; r = R(SXY/√(SXx·SYy), 2), r², t = R(r·R(√(na−2),5)/R(√(1−r²),5), 2);
+composite conversion factor **CCF = R(Gr·Cf, 5)** (ginning ratio × conversion factor);
+**ratio**: yR = R(R·X̄, 2), lint R(yR·CCF), V(yR) = R((S²y − 2R·S²xy + R²·S²x)/na) + R((2R·S²xy − R²·S²x)/N),
+[V] = R(CCF²·V, 2), SE = R(√[V], 2), %SE = R(SE·100/lint, 2);
+**regression**: y(RT) = ȳ + R(S²xy(X̄ − x̄)/S²x, 2), lint R(y(RT)·CCF), b = R(S²xy/S²x, 2), b², S²yx =
+R((SYy − b²·SXx)/(na−2)), V(yRT) = R(S²yx/na + (S²y − S²yx)/N) + R(S²yx(X̄ − x̄)²/SXx), [V] = R(CCF²·V), SE, %SE =
+SE·100/lint. **The method with the lower % S.E. is the estimate** (sheet T-test: yield, variance, % S.E.).
+
+**Tabs** (each drawn from its saved sheet by `core.sheet_form` — fonts, sizes, fills, borders, number formats,
+widths, heights as the reference workbook): *BD-Cotton_A · BD-Cotton_B · Prev_year_details ✎ · Calculations ·
+Information Accompanying ✎ · T-test · Confidential ✎*, each with NEXT.
+- **Prev_year_details** (the sheet's skin-coloured input cells + conversion factor / driage ratio): fetched —
+  conversion factor and driage ratio from `crop_info.csv`, ginning ratio from 7.1, CES yield / % S.E. /
+  reference year (`store.latest_ces`), previous yield and variance and the previous Information Accompanying
+  counts from the previous year's `All_Crops.csv` row (crop code of COTTON_A, SAMPLE *Combined*), the 5-year
+  table (ICS yield, % S.E.; CES yield, % S.E.) from the rows of those years. Editable; blank = enter by hand.
+  **NEXT** saves the changed values into the `All_Crops.csv` of those years (previous year: YIELD, VARIANCE, SE,
+  PCT_SE, IA_<count>; each 5-year line: YIELD / PCT_SE, CES_yield / CES_%SE; the CES reference year: CES) and
+  the ratios into `crop_info.csv`, then recalculates every sheet.
+- **Information Accompanying**: as `info(p)`: receipt (Planned = Analysed + Missed + Lost + Rejected + NR),
+  yield classes of x (FIXED %), ancillary (Irr, HY, Fertiliser, Manure, Pesticides; % of Analysed), crop
+  condition, reasons, current and previous; Due Date / Date of Submission typed (saved with NEXT).
+- **T-test**: Current vs Previous and Current vs CES (V_CES = (CES·%SE/100)²), t = |R((Y₁−Y₂)/√(V₁+V₂), 2)|,
+  1.96. **Confidential**: conf(p), one row सम्मिलित: (2) yield (% S.E.), (3) previous (R(√V·100/Y, 1)),
+  (4) GCES, (5), (6) = R(·, 1) with *, (7) planned, (8) analysed, (9) response; remark lines (2) and (3) typed.
+
+**Output** (`artifacts/a07_Estimates/<State>/<Year>/<Season>/`):
+- `<Crop_cd>_<Season Name>_<Crop_Nm>.xlsx` (`12_KHARIF_COTTON.xlsx`; crop code of COTTON_A, crop name COTTON):
+  sheets *Confidential, T-test, Information Accompanying, Calculations, Prev_year_details, BD-Cotton_B,
+  BD-Cotton_A* (the tabs in reverse order), written into `resources/cotton_estimate_template.xlsx` — the reference
+  workbook's layout, fonts, sizes, formats, print set-up (`tools/make_cotton_template.py` makes the template:
+  sheet `cal` and formulas removed, BD sheets cut to their two style rows; the fraction text boxes of conf(p)
+  become cells).
+- `All_Est_Values.csv`: a row with **SAMPLES 4** (Combined), CROPCODES all cotton codes, YIELD, VARIANCE, SE,
+  PCT_SE, PLANNED, ANALYSED, REJECTED, ratios, + METHOD, PICKING, GINNING_RATIO, COMPOSITE_FACTOR.
+- `All_Crops.csv`: the row **SAMPLE_CODE 4, SAMPLE Combined** (ID `33_2025-26_1_4_12`) with the estimate, T-test,
+  IA_<count>, dates, prepared by, remarks, METHOD, PICKING, GINNING_RATIO.
+
 ### Module 8 — Aggregation  `m08_aggregation/`  *(specification incomplete)*
 
 The brief currently copies Module 6's text ("Validate Schedules … executes module 6"). Proposed
@@ -790,6 +855,11 @@ design; **items marked ❓ need the owner's confirmation**.
 | E11 | The 7.1 sheets of all runs of a crop share the crop workbook (owner, 2026-11-29: `<Crop_cd>_<Season_Nm>_<Crop_Nm>.xlsx`, names ending `C_<Crop_Code>`). | `<page> <C\|S\|Comb>_<crop code>`; several codes estimated together → `<CROP_CD>00` (as the Access area sheet), so names stay within 31 characters. Two different part-selections of a crop with 3+ codes would share `…00`. |
 | E14 | conf('P) rounds the previous-year % S.E. to 1 decimal for Central (J14) and 2 for State / Pooled (J16, J18). | **As the sheet** (owner: "use same formula"); supersedes E8. |
 | E15 | Owner asked for both the Confidential sheet and the IA sheet "before all other sheets". | Order *Confidential, IA, T-test Pooled, T-test Central, T-test State*, then 7.1 sheets. |
+| E16 ❓ | Cotton reference workbook, sheet `cal`: for B plots the flags HY, I, F, M, P are read from BD-B columns I–M, which hold F, M, P, crop condition and affected code (B has one weight column fewer) — the ancillary counts mix columns. | Each plot's own columns are used (HY from HY …). On the reference data the ancillary counts therefore differ from the workbook (e.g. HY 100 instead of 91); receipt, yield classes, condition and reasons match. |
+| E17 | Cotton T-test sheet: columns E and G (5.71) show a 5-digit variance as ####. | Widened to 7.5 in the saved sheet. Also: the 7 previous-year yield classes of Prev_year_details have 5 labels (D35:H35) — I35, J35 added; the screen shows column J (outside the sheet's print area D2:I42). |
+| E18 | Cotton has two CROP_CDs (COTTON_A 12, COTTON_B 55). | Files and rows use the crop code of COTTON_A and the name COTTON (`12_KHARIF_COTTON.xlsx`, All_Crops CROP_CD 12). |
+| E19 | Cotton `Prev_year_details` E19 / E20 (Planned / Analysed) are compared with the current planned by conf(p) (blank yield when they differ). | Filled by the app with the current planned / analysed (not typed), so the check always holds. |
+| E20 | Plots in the schedules vs the reference: our 2025-26 data has 4 lost (STAGIN 3) and 2 without a schedule where the workbook shows 2 lost and 4 nr. | Status from the schedules (STAGIN / REJ); planned and analysed are the same (110 / 104). |
 | E12 | CSV has no cell types; Excel drops leading zeros of codes when it opens `CropWise_District_Area.csv`. | Code columns written as `="0311"` (Excel text formula); the app reads both `="0311"` and `0311`. |
 | E13 | T-test sheets in Excel use ROUND (half away from zero); Access-based 7.1 uses half-to-even. | 7.3 uses Excel rounding (`ttest.xround`), 7.1 keeps Access rounding. |
 | E10 | ID box of 7.2: owner's label `ID[State_Year_Season_Sample_CropCode(2-digit)]`. | Codes joined by `_`: state code, year, season code, sample code (1 Central, 2 State, 3 Pooled), 2-digit crop code — `33_2025-26_1_3_03`; on screen it follows the YEAR / STATE / SEASON / SAMPLE / CROP boxes (names typed there are turned into codes). |
@@ -819,12 +889,13 @@ design; **items marked ❓ need the owner's confirmation**.
 | M6 Validate Schedules | ✅ | ✅ | ✅ |
 | M7 Crop Estimates — 7.1 Prepare Estimate | ✅ | ✅ | ✅ + Access final tables 151/151, district figures 86/101 |
 | M7 — 7.2 Information Accompanying · 7.3 T-test · 7.4 Confidential Sheet | ✅ | ✅ | ✅ (T-test sheets = workbook numbers and layout, single- and double-fold; 7.2 form and sheet laid out as IA.pdf; conf('P) formulas and layout; one workbook per crop; All_Crops.csv round trip) |
-| M7 — cotton crops, Kerala whole-year crops | ⏸ later (brief) | refused with a message | — |
+| M7 — cotton (all of Module 7 from 7.1, 2- / 4-picking) | ✅ | ✅ | ✅ (every statistic of the reference workbook's sheet Cotton and the counts of info(p); flow test with files) |
+| M7 — Kerala whole-year crops | ⏸ later (brief) | refused with a message | — |
 | M8 Aggregation | 🟡 awaiting spec | placeholder page | — |
 | M9 | ⬜ awaiting spec | placeholder page | — |
 
-**Next**: Modules 8–9 when the owner provides their details; Module 7 for cotton and Kerala whole-year
-crops; Excel schedule import.
+**Next**: Modules 8–9 when the owner provides their details; Module 7 for Kerala whole-year crops; Excel
+schedule import.
 
 ---
 

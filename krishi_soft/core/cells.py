@@ -37,7 +37,9 @@ KIND_STYLE = {
     "edit": {"fill": "EBF1DE"},
 }
 BASE_STYLE = {"fill": None, "bold": False, "border": "box", "size": 0, "underline": False, "fmt": None,
-              "weight": "thin"}
+              "weight": "thin", "font": None, "italic": False, "sides": None, "valign": None, "wrap": None, "fg": None}
+# a box drawn from an Excel sheet (core.sheet_form) also carries: font (name), italic, border "sides" with
+# sides {"l"|"r"|"t"|"b": "thin"|"medium"|"thick"}, valign (top | center | bottom), wrap, fg (text colour)
 
 
 def style_of(cell: Cell) -> dict:

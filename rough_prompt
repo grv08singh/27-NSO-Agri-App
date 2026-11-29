@@ -3,6 +3,56 @@ claude --resume 1a7846d8-4ed4-4eef-910d-61df8de93a53
 
 
 
+
+Now design and develop Module 7 for Cotton crop.
+
+Cotton is special case, so, in sub-module 7.1, selecting any of the cropcode having crop_nm=cotton will select all the cropcodes having crop_nm=cotton by default and other cropcodes will be hidden from the user on the screen. unselecting all the cropcodes of cotton will bring back other cropcodes on screen. if a user selects any cropcode other than cotton, then cotton cropcodes will be hidden so that user cannot select cotton with other crops. unselecting all cropcodes will bring back cotton cropcodes in the list. if a cotton cropcode is selected On sub-module 7.1 home page, give option to select either "2-picking" or "4-picking" via radio button on the screen, also give a new text field to provide the value of "Ginning Ratio". After the user selects one of the two options for picking and enters value in the "Ginning Ratio" field, only then "submit" button will be enabled for clicking. Clicking "Submit" button will execute Complete Module 7. For cotton crop, there will be no district-wise area entry.
+
+input data: "artifacts\a06_validation\Tamil Nadu\2025-26\validated\Sch20Block5p2.csv" and "artifacts\a06_validation\Tamil Nadu\2025-26\validated\Sch20RC7.csv"
+
+process: To generate cotton estimate, reverse engineer the file "test-data\04_estimate\Cotton-4-picking\KH_4_Picking_Cotton_Estimate.xlsx". This file does calculation for cotton "4-picking" method only. "2-picking" method can be done the same way by taking only the sum of first 2 pickings for cotton_A as the first weight. This excel sheet calculates Yield, Variance and %SE using two methods: (i) Regression method, and (ii) Ratio method. we have to select the method for which the %SE is lower. Change the on-screen tabs as per the sheets in "KH_4_Picking_Cotton_Estimate.xlsx" in the order "BD-Cotton_A", "BD-Cotton_B", "Prev_year_details", "Calculations", "Information Accompanying", "T-test" and "Confidential". Save these tabs in "<Crop_cd>_<Season_Nm>_<Crop_Nm>.xlsx" in the reverse order. In this excel file, the layout, Font, Font size, format, scaling has to be same as in "KH_4_Picking_Cotton_Estimate.xlsx". Allow the user to fetch values into "Prev_year_details" tab from past estimate data, if non existing, then allow user to enter values manually. After entry, when user clicks Next button, these values will get saved to corresponding files of the previous years.
+
+
+Cotton_A experiments use either "2-picking" or "4-picking" method depending upon the selected check box. In either case, there will be two weights:
+	Weight 1 - column E of sheet "BD-Cotton_A" in "KH_4_Picking_Cotton_Estimate.xlsx". This column has either 2-picking or 4-picking weight depending upon the check box selected
+	Weight 2 - column F of sheet "BD-Cotton_A" in "KH_4_Picking_Cotton_Estimate.xlsx". This column has All-picking weight always.
+
+Cotton_B experiments use only one weight
+	Weight - column E of sheet "BD-Cotton_B" in "KH_4_Picking_Cotton_Estimate.xlsx". This column has All-picking weight always.
+	
+Now, Reverse engineer the "KH_4_Picking_Cotton_Estimate.xlsx" for all the calculations. Design and develop the same here.
+
+output data:
+	(i) "artifacts\a07_Estimates\<State Name>\<Year>\<Season>\<Crop_cd>_<Season_Nm>_<Crop_Nm>.xlsx"
+	(ii) save a row with corresponding values in "artifacts\a07_Estimates\<State Name>\<Year>\<Season>\All_Est_Values.csv". SAMPLES column will be 4 which means "Combined".
+	(iii) save a row with corresponding values from "Information Accompanying" sheet to "artifacts\a07_Estimates\<State Name>\<Year>\<Season>\All_Crops.csv". SAMPLE_CODE column will be 4 and SAMPLE column will be "Combined" always.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 create a prompt for claude code to design and develop "Krishi-Soft" application module-wise using python. It has many modules. build the design prompt. design should be based on modular coding for optimum usage.
 ask claude to keep saving the design in README.md for easy understanding of the App architecture. Also ask, to keep saving the history of design and development for future reference.
 	

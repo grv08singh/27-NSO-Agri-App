@@ -1,11 +1,17 @@
 """7.1 Prepare Estimate page: Season | Sample(s) | Crop code(s) + Submit, then the ESTIMATE.accdb pages as tabs:
-Basic Data (BD) -> Area Sheet -> Intermediate Table -> Variance -> % S.E. -> Compiled Data, each with NEXT."""
+Basic Data (BD) -> Area Sheet -> Intermediate Table -> Variance -> % S.E. -> Compiled Data, each with NEXT.
+
+Cotton: ticking a cotton crop code ticks all cotton codes and hides the other crops (and the other way round);
+2-picking / 4-picking and the Ginning Ratio must be given before Submit, which then runs the whole of Module 7
+for cotton (page_cotton.CottonView, both samples together)."""
 from __future__ import annotations
 
+import tkinter as tk
 from tkinter import ttk
 
 from krishi_soft.core import lookups, paths
-from krishi_soft.modules.m07_estimates import calc, data, prepare, selection
+from krishi_soft.modules.m07_estimates import calc, cotton, data, prepare, selection
+from krishi_soft.modules.m07_estimates.page_cotton import CottonView
 from krishi_soft.modules.m07_estimates.page_common import CODES, PageView, Picker, get_ctx, set_ctx
 from krishi_soft.ui.components import open_folder, show_error
 from krishi_soft.ui.page_base import ModulePage
@@ -19,7 +25,8 @@ AREA_HELP = ("White boxes are for entry.  merge dist code: code of the district 
 class PreparePage(ModulePage):
     title = "Module 7.1 — Prepare Estimate"
     subtitle = ("Yield, variance and standard error of one season, sample(s) and crop code(s) from the validated "
-                "schedules (method of ESTIMATE.accdb). Cotton and Kerala whole-year crops come later.")
+                "schedules (method of ESTIMATE.accdb). Cotton: all its crop codes and samples together, 2- or "
+                "4-picking (the whole of Module 7). Kerala whole-year crops come later.")
 
     def __init__(self, master, app):
         super().__init__(master, app)
@@ -31,9 +38,28 @@ class PreparePage(ModulePage):
         self.picker.pack(side="left", fill="y")
         acts = ttk.Frame(top)
         acts.pack(side="left", fill="y", padx=(14, 0))
-        ttk.Button(acts, text="Submit", style="Small.Tile.TButton", command=self._submit).pack(anchor="w", fill="x")
+        self.submit_btn = ttk.Button(acts, text="Submit", style="Small.Tile.TButton", command=self._submit)
+        self.submit_btn.pack(anchor="w", fill="x")
         self.open_btn = ttk.Button(acts, text="Open estimates folder", state="disabled", command=self._open_folder)
         self.open_btn.pack(anchor="w", pady=(6, 0), fill="x")
+        # cotton: picking method and ginning ratio (shown while cotton is ticked)
+        self._top = top
+        self.cotton_box = ttk.Frame(self, style="Card.TFrame", padding=(12, 6))
+        ttk.Label(self.cotton_box, text="Cotton", style="CardTitle.TLabel").pack(side="left", padx=(0, 16))
+        self.picking = tk.IntVar(value=0)
+        for n in cotton.PICKINGS:
+            ttk.Radiobutton(self.cotton_box, text=f"{n}-picking", value=n, variable=self.picking,
+                            style="Card.TRadiobutton", command=self._update_submit).pack(side="left", padx=(0, 12))
+        ttk.Label(self.cotton_box, text="Ginning Ratio", style="Card.TLabel").pack(side="left", padx=(16, 6))
+        self.ginning = ttk.Entry(self.cotton_box, width=10, font=(FONT, 10))
+        self.ginning.pack(side="left")
+        self.ginning.bind("<KeyRelease>", lambda _e: self._update_submit())
+        ttk.Label(self.cotton_box, style="Card.TLabel", text="(both are needed before Submit; Submit runs the whole "
+                  "of Module 7 for cotton)").pack(side="left", padx=(16, 0))
+        self._ticked: set[str] = set()
+        self._shown = None
+        self._cotton_cache: dict[tuple, tuple[list[str], list[str]]] = {}
+        self.cotton_mode = False
 
         bottom = ttk.Frame(self)                     # packed before the tabs so it is never pushed off screen
         bottom.pack(side="bottom", fill="x", pady=(6, 0))
@@ -48,6 +74,7 @@ class PreparePage(ModulePage):
         self.status.pack(anchor="w", fill="x")
         msgs.bind("<Configure>", lambda e: self.status.configure(wraplength=max(300, e.width - 10)))
 
+        self.cotton_view = CottonView(self, self)
         self.book = ttk.Notebook(self)
         self.book.pack(fill="both", expand=True, pady=(10, 0))
         self.views: dict[str, PageView] = {}
@@ -121,11 +148,101 @@ class PreparePage(ModulePage):
             self.picker.apply(ctx)
 
     def _selection_changed(self) -> None:
-        if self.prep or self.outcome:
+        self._cotton_rules()
+        if self.prep or self.outcome or self.cotton_view.run:
             self._clear()
+        self._update_submit()
+
+    # ---------------------------------------------------------------- cotton
+    def _cotton_codes(self) -> set[str]:
+        key = (self.state, self.year, self.picker.season()[0])
+        if key not in self._cotton_cache:
+            self._cotton_cache[key] = cotton.cotton_codes(*key) if key[2] else ([], [])
+        a, b = self._cotton_cache[key]
+        return set(a) | set(b)
+
+    def _cotton_rules(self) -> None:
+        """Cotton codes are ticked all together and never with other crops (selection.cotton_ticks)."""
+        codes = list(self.picker.crop_values)
+        cot = self._cotton_codes() & set(codes)
+        ticked = set(self.picker.crops())
+        to_tick, show = selection.cotton_ticks(self._ticked, ticked, cot, codes)
+        grid = self.picker.crop_grid
+        if show != self._shown:
+            grid.show_only(show)
+            self._shown = show
+        if to_tick != set(grid.selected()):
+            grid.select(to_tick)
+        self._ticked = to_tick
+        self._set_cotton_mode(bool(cot) and bool(to_tick & cot))
+
+    def _set_cotton_mode(self, on: bool) -> None:
+        if on == self.cotton_mode:
+            return
+        self.cotton_mode = on
+        samples = self.picker.samples_grid
+        if on:
+            self.cotton_box.pack(fill="x", pady=(8, 0), after=self._top)
+            samples.select(list(samples.vars))               # cotton: both samples together ("Combined")
+            samples.set_enabled(False)
+            self.book.pack_forget()
+            self.cotton_view.pack(fill="both", expand=True, pady=(10, 0))
+            self.next_btn.pack_forget()
+        else:
+            self.cotton_box.pack_forget()
+            samples.set_enabled(True)
+            self.cotton_view.pack_forget()
+            self.book.pack(fill="both", expand=True, pady=(10, 0))
+            self.next_btn.pack(side="right", anchor="s")
+
+    def _cotton_ready(self) -> bool:
+        try:
+            gr = float(self.ginning.get().strip())
+        except ValueError:
+            gr = 0
+        return self.picking.get() in cotton.PICKINGS and gr > 0
+
+    def _update_submit(self) -> None:
+        self.submit_btn.configure(state="normal" if not self.cotton_mode or self._cotton_ready() else "disabled")
+        if self.cotton_mode and not self.cotton_view.run:
+            self.status.configure(style="Sub.TLabel", text=(
+                "Cotton: all cotton crop codes and both samples together. Choose 2-picking or 4-picking and enter "
+                "the Ginning Ratio, then Submit (runs the whole of Module 7 for cotton)."))
+
+    def _submit_cotton(self) -> None:
+        code, name = self.picker.season()
+        state, year, picking, gr = self.state, self.year, self.picking.get(), self.ginning.get().strip()
+
+        def done(run, err):
+            if err:
+                show_error("Cotton estimate", err)
+                return
+            self.cotton_view.show(run)
+            self.open_btn.configure(state="normal")
+            self.cotton_done(run)
+        self.app.run_task("Cotton estimate (Module 7)…",
+                          lambda _p: cotton.start(state, year, code, name, picking, gr), done)
+
+    def cotton_done(self, run) -> None:
+        e, c = run.estimate, run.counts
+        if e["yield"] is None:
+            self.result_lbl.configure(text="")
+            todo = "Enter the Conversion fac. (and check the Ginning ratio) on Prev_year_details, then NEXT." \
+                if run.calc.get("C50") is None else "The estimate could not be calculated (too few plots?)."
+        else:
+            self.result_lbl.configure(text=(
+                f"Lint yield {e['yield']:g} kg/ha ({e['method']} method)   ·   Variance {e['variance']:,.2f}   ·   "
+                f"S.E. {e['se']:.2f}   ·   % S.E. {e['pct_se']:.2f}   ·   Planned {c['PLANNED']}   ·   "
+                f"Analysed {c['ANALYSED']}"))
+            todo = "Check Prev_year_details (fetched from earlier years; editable), then NEXT on each tab."
+        self.status.configure(style="StatusError.TLabel" if run.warnings or e["yield"] is None else "StatusOk.TLabel",
+                              text=(f"{run.picking}-picking · {', '.join(run.a_codes)} (A) + {', '.join(run.b_codes)} "
+                                    f"(B) — saved {run.path.name}, All_Est_Values.csv, All_Crops.csv.\n{todo}"
+                                    + ("\n" + "\n".join(run.warnings) if run.warnings else "")))
 
     def _clear(self) -> None:
         self.prep = self.outcome = None
+        self.cotton_view.clear()
         for v in self.views.values():
             v.clear()
         self.area_grid.build([])
@@ -156,6 +273,9 @@ class PreparePage(ModulePage):
 
     # ---------------------------------------------------------------- Submit -> BD + Area Sheet
     def _submit(self) -> None:
+        if self.cotton_mode:
+            self._submit_cotton()
+            return
         sel = self._selection()
         state, year = self.state, self.year
 

@@ -204,6 +204,8 @@ def _tick_checkbuttons(root: tk.Tk, s: ttk.Style) -> None:
     s.map("TCheckbutton", background=[("active", P["bg"])])
     s.configure("Card.TCheckbutton", background=P["surface"])
     s.map("Card.TCheckbutton", background=[("active", P["surface"])])
+    s.configure("Card.TRadiobutton", background=P["surface"], padding=(2, 2))
+    s.map("Card.TRadiobutton", background=[("active", P["surface"])])
 
 
 # ---------------------------------------------------------------- drawn artwork

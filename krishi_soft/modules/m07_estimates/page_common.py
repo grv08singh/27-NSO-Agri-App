@@ -46,25 +46,43 @@ class TickGrid(ttk.Frame):
         for w in (self.canvas, self.inner):
             w.bind("<MouseWheel>", self._wheel)
         self.vars: dict[str, tk.BooleanVar] = {}
+        self.buttons: dict[str, ttk.Checkbutton] = {}
 
     def set_items(self, items: list[tuple[str, str]], selected: bool = False) -> None:
         """items: (value, text)."""
         for w in self.inner.winfo_children():
             w.destroy()
-        self.vars = {}
-        for k, (value, text) in enumerate(items):
+        self.vars, self.buttons = {}, {}
+        for value, text in items:
             v = tk.BooleanVar(value=selected)
             b = ttk.Checkbutton(self.inner, text=text, variable=v, style="Card.TCheckbutton", command=self._changed)
-            b.grid(row=k // self.columns, column=k % self.columns, sticky="w", padx=(0, 14))
             b.bind("<MouseWheel>", self._wheel)
-            self.vars[value] = v
+            self.vars[value], self.buttons[value] = v, b
+        self.show_only(None)
+
+    def show_only(self, values=None) -> None:
+        """Show the items in `values` (None: all), in their order; hidden items are unticked."""
+        keep = None if values is None else set(values)
+        for w in self.buttons.values():
+            w.grid_remove()
+        k = 0
+        for value, b in self.buttons.items():
+            if keep is not None and value not in keep:
+                self.vars[value].set(False)
+                continue
+            b.grid(row=k // self.columns, column=k % self.columns, sticky="w", padx=(0, 14))
+            k += 1
         self.canvas.yview_moveto(0)
         self._fit()
+
+    def set_enabled(self, on: bool) -> None:
+        for b in self.buttons.values():
+            b.configure(state="normal" if on else "disabled")
 
     def _fit(self) -> None:
         self.inner.update_idletasks()
         w, h = self.inner.winfo_reqwidth(), self.inner.winfo_reqheight()
-        kids = self.inner.winfo_children()
+        kids = [k for k in self.inner.winfo_children() if k.winfo_manager()]
         row_h = kids[0].winfo_reqheight() if kids else 24
         self.canvas.configure(width=max(w, 200), height=row_h * self.rows, scrollregion=(0, 0, w, h))
         if h > row_h * self.rows + 2:
@@ -148,6 +166,7 @@ class Picker(ttk.Frame):
                                       for r in table.to_dict("records")])
         else:
             groups = selection.crop_groups(self._st, self._yr, code) if code else []
+            groups = [g for g in groups if not selection.is_cotton(g[1])]   # cotton: all of Module 7 in 7.1
             self.crop_values = [cd for cd, _nm, _codes in groups]
             labels = [f"{cd} · {nm}  ({', '.join(codes)})" for cd, nm, codes in groups]
             self.crop_box.configure(values=labels, state="readonly" if labels else "disabled")

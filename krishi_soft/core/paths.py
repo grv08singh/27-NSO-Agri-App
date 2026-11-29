@@ -120,6 +120,11 @@ def schedule_template() -> Path:
     return resources_dir() / _s().files["schedule_template"]
 
 
+def cotton_template_file() -> Path:
+    """resources/cotton_estimate_template.xlsx (Module 7 cotton)."""
+    return resources_dir() / _s().files["cotton_template"]
+
+
 # ---------------------------------------------------------------- a06 validation
 def validation_dir(state: str, year: str) -> Path:
     return _art("validation") / safe_name(state) / year

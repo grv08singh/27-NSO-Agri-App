@@ -114,6 +114,24 @@ def state_code(state: str, year: str) -> str:
     return _state_code(ml) if not ml.empty else ""
 
 
+def is_cotton(*names) -> bool:
+    """A crop of the cotton estimate (CROP_NM / CROPNAME with COTTON): Module 7 runs for it as a whole from 7.1."""
+    return any("COTTON" in clean(n).upper() for n in names)
+
+
+def cotton_ticks(before: set, ticked: set, cotton: set, codes) -> tuple[set, list | None]:
+    """7.1 crop tick boxes with cotton -> (codes to tick, codes to show; None = all).
+    Ticking a cotton code ticks every cotton code and hides the other crops; unticking a cotton code unticks all
+    cotton and shows every crop again; ticking another crop hides the cotton codes; nothing ticked shows all."""
+    if ticked & cotton:
+        if (before & cotton) == cotton and (ticked & cotton) != cotton:
+            return set(), None
+        return set(cotton), [c for c in codes if c in cotton]
+    if ticked:
+        return set(ticked), [c for c in codes if c not in cotton]
+    return set(), None
+
+
 # ---------------------------------------------------------------- rules
 def check(sel: Selection, crop_table: pd.DataFrame, state: str, year: str) -> list[str]:
     """Problems that stop 7.1 (empty list = ok)."""
@@ -130,7 +148,8 @@ def check(sel: Selection, crop_table: pd.DataFrame, state: str, year: str) -> li
     names = dict(zip(crop_table["CROPCODE"], crop_table["CROPNAME"])) if not crop_table.empty else {}
     nms = dict(zip(crop_table["CROPCODE"], crop_table["CROP_NM"])) if not crop_table.empty else {}
     if any("COTTON" in (names.get(c, "") + " " + nms.get(c, "")).upper() for c in sel.crops):
-        errs.append("Cotton estimates follow a different procedure — to be designed and developed later.")
+        errs.append("Cotton is estimated with all its crop codes together: tick a cotton crop code, choose "
+                    "2-picking or 4-picking and enter the Ginning Ratio.")
     if state_code(state, year) == KERALA and "WHOLE" in sel.season_name.upper():
         errs.append("Whole-year crops of Kerala follow a different procedure — to be designed and developed later.")
     return errs

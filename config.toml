@@ -40,6 +40,7 @@ all_crops          = "All_Crops.csv"                # 7.2-7.4: one row per crop 
 edit_log           = "edit_log.csv"
 schedule_docx      = "{uid}.docx"
 schedule_template  = "as20.docx"
+cotton_template    = "cotton_estimate_template.xlsx"   # 7.1 cotton: layout of KH_4_Picking_Cotton_Estimate.xlsx (tools/make_cotton_template.py)
 app_log            = "krishi_soft.log"
 
 [import]
