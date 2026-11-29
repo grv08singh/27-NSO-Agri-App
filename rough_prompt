@@ -89,20 +89,51 @@ ask claude to keep saving the design in README.md for easy understanding of the 
 
 
 
-	"Krishi-Soft" App Flow: 
-	On module 7 homepage, there will be dropdown fields for Season Code (SESON), Sample Code (ST), Crop Code (4-digit). Only one of the seasons can be selected at one time. one or more samples can be selected at once. one or more Crop Codes of 4-digit can be selected at once given that all the 4-digit crop codes have exactly same 2-digit crop code. After selecting all field values, Module 7 will execute on "Submit" button.
+	**Module 7**
+	name: Crop Estimates
+	In Module 7, there will be 4 Submodules “7.1 Prepare Estimate”, “7.2 Information Accompanying”, “7.3 T-test”, “7.4 Confidential Sheet”. Each sub-module will have its own home page.Clicking module 7 or sub-module 7.1 will take to the home page of sub-module 7.1, however click on any other sub-module will go to corresponding home page.
+
+	***sub-Module 7.1***
+	The process of calculating estimate is different for (1) cotton crop of each state, (2) whole year crops of kerala, and (3) all other crops of every state. Currently we will design and build this sub-module for (3) only. (1) and (2) will be designed and developed later.
+
+	On sub-Module 7.1 home page, there will be dropdown fields for Season Code (SESON), Sample Code (ST), Crop Code (4-digit) available in the Master List of that state for that year. Only one season can be selected at once. one or more samples can be selected at once. one or more Crop Codes of 4-digit can be selected at once given that all the 4-digit crop codes share the same 2-digit crop code in crop_info.csv. After selecting the three field values, sub-module 7.1 will execute on pressing "Submit" button.
 	
-    **Module 7**
-	name: Estimate Preparation
-	input data: use data located at path "artifacts\a06_validation\<State name>\<YEAR>\validated\"
-	process: the process and calculation is going to be exactly same as in file at path "test-data\04_estimate\ESTIMATE.accdb". Reverse Engineer this ESTIMATE.accdb, then design it in python and develop modular code for it. For the selected crop, the on-screen UI will ask for "Driage Ratio", "Conversion Factor", "Recovery Ratio", "Ginning Ratio (Only for Cotton)" on the top. After user enters the values of these fields and presses "Next" Button at the bottom, save these values in "Crop_Ratio_Used.csv" file containing columns "Year", "State Code", "Season Code", "Crop Code" (2-digit) for unique identification of row, if same row comes with different ratio values, replace the existing row along with a timestamp. Below this part on the screen, provide a list of unique districts filtered for the selected crop and for District-wise Area along with Merge District Code and Merge District Name in case any district has less than 4 experiments harvested, just like in "ESTIMATE.accdb" file. Also, highlight the district row in red for less than 4 experiments. Provide "Next" button at the bottom of each window. For each calculation window in the flow, save a corresponding sheet in "Estimate.xlsx" file so that data can be read later without calculating again. Save this Excel Sheet in the exact format it shows in ESTIMATE.accdb file to print later. After the process completes, show a button on the top to the Estimate.xlsx folder.
-	ouput data: "Crop_Ratio_Used.csv" file is saved at path "artifacts\a07_Estimates\<State name>\<Year>\" and calculation sheets on different window UI are saved at path "artifacts\a07_Estimates\<State name>\<Year>\<Season Name>_<Crop Full Name>.xlsx". Also create "Estimate.csv" file at location "artifacts\a07_Estimates\<State name>\<Year>\". This file will contain columns "Year", "State Code", "Season Code", "Crop Code" (4-digit), "Crop Code" (2-digit) to identify a Unique row. It will contain data columns "Yield", "Standar Error %", "Variance", "Area", "Experiments Planned", "Experiments Analysed", "CC_Good" (Count of CROPCON=1 in Sch20RC7), "CC_Normal" (Count of CROPCON=2 in Sch20RC7), "CC_Below_Normal" (Count of CROPCON=3 in Sch20RC7), CC_Damaged" (Count of CROPCON=4 in Sch20RC7), filter on CROPCON=1 or 2 will have column "AFF_Not_Affected" (Count of AFFECT=0 in Sch20RC7), filter on CROPCON=3 or 4 will have columns "AFF_Heavy_Rain" (Count of AFFECT=1 in Sch20RC7), "AFF_Flood" (Count of AFFECT=2 in Sch20RC7), "AFF_Drought" (Count of AFFECT=3 in Sch20RC7), "AFF_Pests" (Count of AFFECT=4 in Sch20RC7), "AFF_Others" (Count of AFFECT=9 in Sch20RC7).
+	purpose: to calculate Yield, Variance, Standard Error (absolute), Standard Error (%),
+	input data: "artifacts\a06_validation\<State Name>\<Year>\validated\Sch20RC7.csv" and "artifacts\a00_common_db\crop_info.csv"
+	
+	process: the process and calculation is going to be exactly same as in the file at path "test-data\04_estimate\ESTIMATE.accdb". Reverse Engineer the estimate part of "ESTIMATE.accdb", then design it in python and develop modular code for it. Save every page in this workflow in the same format to a new sheet in "<Crop Code>.xlsx". show a button on the top to open the folder containing "<Crop Code>.xlsx". During the process, save a row containing columns "Yield", "Variance", "Area", "Planned", "Analysed" from "Compiled Data" page in "All_Est_Values.csv". This row can be identified uniquely on columns "State", "Year", "Season", "Crop Code (2-digit)", "list of sample codes selected on page", "list of crop codes selected on page". Also, the values of "Driage Ratio", "Conversion Factor" and "Recovery Ratio" will be fetched from "crop_info.csv". Allow the user to edit or enter the values manually on the screen and in the process the updated values will get saved in crop_info.csv file. After completing the process for sub-module 7.1, Give a button at the bottom "Information Accompanying". Pressing this button will take to sub-module 7.2 home page.
+
+	output data: Save "<Crop Code>.xlsx" and "All_Crops.csv" in folder "artifacts\a07_Estimates\<State Name>\<Year>\<Season Name>\"
 
 
 
-	"Krishi-Soft" App Flow: 
-	On module 8 homepage, a big tile button "Validate Schedules" is there. Pressing this button will execute module 6.
+
+	***sub-Module 7.2***
+	input data: "artifacts\a06_validation\<State Name>\<Year>\validated\Sch20RC7.csv"
+	process: Reverse Engineer the "Information Accompanying" part of "ESTIMATE.accdb", then design it in python and develop modular code for it. Save a sheet named "Information Accompanying" in "<Crop_Nm>.xlsx". Crop_Nm comes from crop_info.csv. After completing the process for sub-module 7.2, Give a button at the bottom "Information Accompanying". Pressing this button will take to sub-module 7.2 home page. if the previous year information is saved in "<Crop_Nm>.csv, fetch it else allow user to enter past values. once entered and saved by user, save these values in "<Crop_Nm>.csv of the previous year. also save the corresponding values of the current year in "<Crop_Nm>.csv file of current year.
+	output data: Save "<Crop_Nm>.xlsx" and "<Crop_Nm>.csv" at path "artifacts\a07_Estimates\<State Name>\<Year>\<Season Name>\"
+
+
+
+
+	***sub-Module 7.3***
+	On sub-Module 7.3 home page top part, there will be dropdown fields for Season Code (SESON), Crop Code (2-digit) available in the Master List of that state for that year and selected season. Below this, there will be three tabs "T-test Central", "T-test State" and "T-test Pooled". In the top part, Only one season and only one crop can be selected at once. After selecting values in these fields and pressing "Submit" button will execute calculations of sub-module 7.3.
+
+	input data: "artifacts\a07_Estimates\<State Name>\<Year>\<Season Name>\All_Est_Values.csv"
+
+	concept to know: if the selected crop doesn't have multiple variety i.e. the 2-digit crop code has only one 4-digit crop code in selected state, year, season, then single-fold T-test will be done. if the selected crop has two varieties i.e. the 2-digit crop code has two 4-digit crop codes, then double fold T-test will be done.
 	
-    **Module 8**
-	name: Aggregation
-	
+	process:  Reverse Engineer the sheet having "INTERMEDIATE TABLE 4" in excel files present at path "test-data\04_estimate\T-test and Confidential". Depending on the number of rows present for a sample type in All_Est_Values.csv, decide whether to perform single-fold or double-fold T-test. Pressing Submit button will do all the calculations automatically for Central, State and Pooled samples and these calculations will be shown in corresponding tabs. These Calculations will also be saved in three new sheets in "<Crop_Nm>.xlsx". For Central, State and Pooled sample each, save a row with columns "State Code", "Year", "Season Code", "Crop Code (2-digit)", "Crop_Nm", "Yield", "%SE", "Variance", "Area", "Planned", "Analysed" in "<Crop_Nm>.csv" file. After completing the process for sub-module 7.3, Give a button at the bottom "Confidential Sheet". Pressing this button will take to sub-module 7.4 home page.
+
+	output data: save "<Crop_Nm>.xlsx" and "<Crop_Nm>.csv" at path "artifacts\a07_Estimates\<State Name>\<Year>\<Season Name>\". 
+
+
+
+
+	***sub-Module 7.4***
+	On sub-Module 7.4 home page, there will be dropdown fields for Season Code (SESON), Crop Code (2-digit) available in the Master List of that state for that year and selected season. Below this, there will be a button "Generate Confidential Sheet" which will enable only when the Season code and crop code fields contain valid values and the Estimate process has been done till sub-module 7.3. After clicking this button, Confidential sheet will be generated on the screen and a copy will be saved in "<Crop_Nm>.xlsx"
+
+	input data: "artifacts\a07_Estimates\<State Name>\<Year>\<Season Name>\<Crop_Nm>.csv"
+	Processing: Reverse Engineer the sheet "Conf('P)" in excel files present at path "test-data\04_estimate\T-test and Confidential". Show the corresponding data from "<Crop_Nm>.csv" and do any calculations required for the confidential sheet page. Show the Page on screen as is shown in "02 State.xlsx" and also save it in "<Crop_Nm>.xlsx". After the whole process is done, arrange the sheets in "<Crop_Nm>.xlsx" in order - "Confidential Sheet", "Information Accompanying", "T-test Pooled", "T-test Central", "T-test State"
+
+	output data: a "Confidential sheet" in "artifacts\a07_Estimates\<State Name>\<Year>\<Season Name>\<Crop_Nm>.xlsx"

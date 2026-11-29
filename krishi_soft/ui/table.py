@@ -26,6 +26,9 @@ class DataFrameTable(ttk.Frame):
         self.editable: set[str] = set()
         self.editing_enabled = False
         self.on_select, self.on_change = on_select, on_change
+        self.headings: dict[str, str] = {}
+        self.numbered = False
+        self.last_edit: tuple[int, str] | None = None      # (row, column) of the latest edit, for on_change
         self._entry: tk.Entry | None = None
         self._sort_desc: dict[str, bool] = {}
 
@@ -46,9 +49,12 @@ class DataFrameTable(ttk.Frame):
         self.tree.bind("<Double-1>", self._begin_edit)
 
     # ---------------------------------------------------------------- data
-    def set_df(self, df: pd.DataFrame, editable: list[str] | None = None, hidden: list[str] | None = None) -> None:
-        """hidden: columns kept in self.df (e.g. a UID) but not shown."""
+    def set_df(self, df: pd.DataFrame, editable: list[str] | None = None, hidden: list[str] | None = None,
+               headings: dict[str, str] | None = None, numbered: bool = False) -> None:
+        """hidden: columns kept in self.df (e.g. a UID) but not shown. headings: caption shown for a column
+        (default the column name); numbered: captions prefixed with the column number (1), (2) ..."""
         self._end_edit(commit=False)
+        self.headings, self.numbered = dict(headings or {}), numbered
         self.df = df.reset_index(drop=True).astype(str).copy()
         self.editable = set(editable or [])
         cols = list(self.df.columns)
@@ -56,8 +62,10 @@ class DataFrameTable(ttk.Frame):
         self.tree["columns"] = cols
         sample = self.df.head(200)
         body_f, head_f = tkfont.Font(font=(FONT, 10)), tkfont.Font(font=(FONT, 10, "bold"))
-        for c in cols:
-            label = f"{c} ✎" if c in self.editable else c
+        for k, c in enumerate(cols, start=1):
+            label = self.headings.get(c, c)
+            label = f"({k}) {label}" if numbered else label
+            label = f"{label} ✎" if c in self.editable else label
             longest = max([body_f.measure(v) for v in sample[c]], default=0)
             width = max(head_f.measure(label) + 28, longest + 20)
             self.tree.heading(c, text=label, command=lambda c=c: self._sort(c))
@@ -70,6 +78,15 @@ class DataFrameTable(ttk.Frame):
         self.tree["displaycolumns"] = [c for c in cols if c not in self.hidden] if self.hidden else "#all"
         for i, row in enumerate(self.df.itertuples(index=False)):
             self.tree.insert("", "end", iid=str(i), values=list(row), tags=("odd",) if i % 2 else ())
+
+    def set_cell(self, row: int, col: str, value: str) -> None:
+        """Change one cell (screen and self.df) without calling on_change."""
+        value = str(value)
+        if self.df.at[row, col] == value:
+            return
+        self.df.at[row, col] = value
+        self.tree.set(str(row), col, value)
+        self.tree.item(str(row), tags=tuple(set(self.tree.item(str(row), "tags")) | {"changed"}))
 
     def clear(self) -> None:
         self.set_df(pd.DataFrame())
@@ -107,7 +124,7 @@ class DataFrameTable(ttk.Frame):
         num = pd.to_numeric(self.df[col], errors="coerce")
         key = (lambda s: pd.to_numeric(s, errors="coerce")) if num.notna().all() else None
         self.set_df(self.df.sort_values(col, ascending=not desc, key=key, kind="stable"), list(self.editable),
-                    self.hidden)
+                    self.hidden, self.headings, self.numbered)
 
     def _begin_edit(self, event) -> None:
         if not self.editing_enabled or self.tree.identify("region", event.x, event.y) != "cell":
@@ -116,7 +133,9 @@ class DataFrameTable(ttk.Frame):
         col_id = self.tree.identify_column(event.x)
         if not iid or not col_id:
             return
-        col = self.tree["columns"][int(col_id[1:]) - 1]
+        shown = self.tree["displaycolumns"]
+        shown = self.tree["columns"] if not shown or shown[0] == "#all" else shown    # hidden columns skipped
+        col = shown[int(col_id[1:]) - 1]
         if col not in self.editable:
             return
         x, y, w, h = self.tree.bbox(iid, col_id)
@@ -143,5 +162,6 @@ class DataFrameTable(ttk.Frame):
             self.tree.set(iid, col, value)
             self.df.at[int(iid), col] = value
             self.tree.item(iid, tags=tuple(set(self.tree.item(iid, "tags")) | {"changed"}))
+            self.last_edit = (int(iid), col)
             if self.on_change:
                 self.on_change()

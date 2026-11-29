@@ -13,8 +13,8 @@ from krishi_soft.ui.table import DataFrameTable
 from krishi_soft.ui.theme import P, draw_leaf
 
 
-def tile_button(master, text: str, command) -> ttk.Button:
-    return ttk.Button(master, text=text, command=command, style="Tile.TButton")
+def tile_button(master, text: str, command, small: bool = False) -> ttk.Button:
+    return ttk.Button(master, text=text, command=command, style="Small.Tile.TButton" if small else "Tile.TButton")
 
 
 def page_header(master, title: str, subtitle: str = "") -> ttk.Frame:

@@ -137,6 +137,36 @@ def ignored_errors_file(state: str, year: str) -> Path:
     return validation_dir(state, year) / _s().files["ignored_errors"]
 
 
+# ---------------------------------------------------------------- a07 estimates
+def estimates_dir(state: str, year: str, season_name: str) -> Path:
+    """artifacts/a07_Estimates/<State>/<Year>/<Season Name>/"""
+    return _art("estimates") / safe_name(state) / year / safe_name(season_name)
+
+
+def all_est_values_file(state: str, year: str, season_name: str) -> Path:
+    return estimates_dir(state, year, season_name) / _s().files["all_est_values"]
+
+
+def district_area_file(state: str, year: str, season_name: str) -> Path:
+    return estimates_dir(state, year, season_name) / _s().files["district_area"]
+
+
+def crop_workbook_file(state: str, year: str, season_name: str, crop_cd: str, crop_nm: str) -> Path:
+    """<Crop_cd>_<Season Name>_<Crop_Nm>.xlsx"""
+    return estimates_dir(state, year, season_name) / _s().files["crop_workbook"].format(
+        crop_cd=safe_name(crop_cd), season_name=safe_name(season_name), crop_nm=safe_name(crop_nm))
+
+
+def crop_pdf_file(state: str, year: str, season_name: str, crop_cd: str, crop_nm: str) -> Path:
+    """<Crop_cd>_<Season Name>_<Crop_Nm>.pdf"""
+    return estimates_dir(state, year, season_name) / _s().files["crop_pdf"].format(
+        crop_cd=safe_name(crop_cd), season_name=safe_name(season_name), crop_nm=safe_name(crop_nm))
+
+
+def all_crops_file(state: str, year: str, season_name: str) -> Path:
+    return estimates_dir(state, year, season_name) / _s().files["all_crops"]
+
+
 # ---------------------------------------------------------------- run reports
 def run_reports_dir() -> Path:
     return _art("run_reports")

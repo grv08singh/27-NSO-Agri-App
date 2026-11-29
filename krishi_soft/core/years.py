@@ -52,6 +52,12 @@ def label_from_rc7_yr(yr) -> str | None:
     return f"{start}-{(start + 1) % 100:02d}"
 
 
+def shift_label(label: str, years: int) -> str:
+    """'2025-26', -1 -> '2024-25' (previous agricultural year); +1 -> '2026-27'."""
+    start = int(label[:4]) + years
+    return f"{start}-{(start + 1) % 100:02d}"
+
+
 def uid_token(label: str) -> str:
     """'2025-26' -> '2026' (end year)."""
     return str(int(label[:4]) + 1)

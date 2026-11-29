@@ -6,6 +6,7 @@ from tkinter import ttk
 
 from krishi_soft.core import repo
 from krishi_soft.modules.registry import MODULES
+from krishi_soft.modules.registry import spec as module_spec
 from krishi_soft.ui.app_state import AppState
 from krishi_soft.ui.home import HomeFrame
 from krishi_soft.ui.theme import FieldBanner, app_icon, apply_theme
@@ -42,10 +43,12 @@ class WorkspaceFrame(ttk.Frame):
         ttk.Label(nav, text="   MODULES", style="SidebarHead.TLabel").pack(anchor="w", pady=(0, 8))
         self.nav_buttons = {}
         for spec in MODULES:
-            b = ttk.Button(nav, text=f"  {spec.number}   {spec.title}", style="Nav.TButton", width=26,
-                           command=lambda n=spec.number: self.show_module(n))
+            sub = spec.parent is not None
+            text = f"        {spec.key}  {spec.title}" if sub else f"  {spec.key}   {spec.title}"
+            b = ttk.Button(nav, text=text, style="NavSub.TButton" if sub else "Nav.TButton", width=28,
+                           command=lambda k=spec.key: self.show_module(k))
             b.pack(fill="x")
-            self.nav_buttons[spec.number] = b
+            self.nav_buttons[spec.key] = b
         self.content = ttk.Frame(body)
         self.content.pack(side="left", fill="both", expand=True)
         app.ctx.subscribe(self._context_changed)
@@ -70,16 +73,27 @@ class WorkspaceFrame(ttk.Frame):
         for page in self.pages.values():
             page.refresh()
 
-    def show_module(self, number: int) -> None:
+    def _nav_style(self, key: str, active: bool) -> None:
+        s = module_spec(key)
+        base = "NavSub" if s.parent else "Nav"
+        self.nav_buttons[key].configure(style=f"{base}Active.TButton" if active else f"{base}.TButton")
+        if s.parent:                                         # the heading shows which module is open
+            self.nav_buttons[s.parent].configure(style="NavActive.TButton" if active else "Nav.TButton")
+
+    def show_module(self, key) -> None:
+        """Open a module page (key int or str: 3, "7", "7.2"); a heading opens its first sub-module."""
+        spec = module_spec(key)
         if self.current is not None:
             self.pages[self.current].pack_forget()
-            self.nav_buttons[self.current].configure(style="Nav.TButton")
-        if number not in self.pages:
-            spec = next(m for m in MODULES if m.number == number)
-            self.pages[number] = spec.page(self.content, self.app)
-        self.pages[number].pack(fill="both", expand=True)
-        self.nav_buttons[number].configure(style="NavActive.TButton")
-        self.current = number
+            self._nav_style(self.current, False)
+        if spec.key not in self.pages:
+            self.pages[spec.key] = spec.page(self.content, self.app)
+        page = self.pages[spec.key]
+        page.pack(fill="both", expand=True)
+        self._nav_style(spec.key, True)
+        self.current = spec.key
+        if hasattr(page, "on_show"):
+            page.on_show()
 
 
 class MainWindow(tk.Tk):
@@ -122,7 +136,7 @@ class MainWindow(tk.Tk):
         self.ctx.set(state=state)
         self.workspace.sync_header()
         if self.workspace.current is None:
-            self.workspace.show_module(MODULES[0].number)
+            self.workspace.show_module(MODULES[0].key)
         self.workspace.tkraise()
 
     def refresh_context(self) -> None:

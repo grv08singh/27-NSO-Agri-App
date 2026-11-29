@@ -340,3 +340,316 @@ tests/test_m03_to_m06.py, README §2.1, Module 6.
 
 **Files**: config.toml, core/paths.py, modules/m04_nr/service.py, page.py, tests/test_m03_to_m06.py,
 README §5 tree, Module 4, §9.
+## 2026-11-29 — Module 7 Crop Estimates designed and built (7.1 – 7.4)
+
+**What / why**: owner asked to read `rough_prompt` and design + develop Module 7 (four sub-modules).
+- **Reverse engineering**: `ESTIMATE.accdb` (copy in the scratchpad, never the test-data file) read with
+  DAO (65 queries) and Access automation `SaveAsText` (17 forms, 4 reports, VBA, embedded button macros).
+  The button macros give the order of queries; the report control sources give yield, variance and %SE.
+  The T-test / Confidential workbooks were read cell by cell with openpyxl (formulas + values).
+- **Verification**: a scratch script rebuilt each estimate stored in the accdb's `estimate final table`
+  from its own experiments (`total estimate`) and areas. 85 of 101 match Access in every district column.
+  The other 16 differ only because the accdb's experiment table holds duplicate / later-edited rows.
+  Unit tests pin two Puducherry estimates (yield 2423 / variance 53161 / 9.5 %; 2691 / 39189 / 7.4 %) and
+  the T-test workbook numbers (double-fold 2326 / 30879 / 7.55 %, pooled 2471 / 9884 / 4.02 %, t = 0.82,
+  1.16, 0.21, 1.0; single-fold 3545 / 19736 / 3.96 %).
+- **Design**: package `m07_estimates/` — `calc.py` (pure Access port), `data.py`, `selection.py`, `prepare.py`
+  (7.1), `info.py` (7.2), `ttest.py` (7.3), `confidential.py` (7.4), `store.py`, `excel.py`, one page per
+  sub-module + `page_common.py`. Output folder `a07_Estimates/<State>/<Year>/<Season Name>/` with
+  `<Crop Code>.xlsx`, `All_Est_Values.csv`, `district_area.csv`, `<Crop_Nm>.xlsx`, `<Crop_Nm>.csv`
+  (README Module 7 has the full layout).
+- **Registry / navigation**: `ModuleSpec(key, title, page, parent)`; heading *7 Crop Estimates* with
+  indented sub-modules 7.1 – 7.4 (new styles `NavSub.TButton`, `NavSubActive.TButton`, sidebar width 28);
+  `show_module()` accepts "7" / "7.2" and calls the page's `on_show()`; the selection is handed to the next
+  sub-module through `app.est_ctx`.
+- **Core additions**: `years.shift_label()` (previous year), `lookups.set_crop_values()` (writes the ratios
+  back to crop_info.csv), `CropInfo.value()`, `paths.estimates_dir()` and the five a07 file paths; config
+  `[artifacts] estimates`, `[files] estimate_workbook, all_est_values, district_area, crop_workbook,
+  crop_values`.
+- **UI fix**: `DataFrameTable` edits the right column when some columns are hidden.
+- **Decisions** E1 – E8 in README §8 (village definition, rejected schedules, receipt status from the
+  imported RC7, cf of merged districts, area of districts without experiments, `All_Est_Values.csv` name,
+  area units, % S.E. decimals). Cotton and Kerala whole-year crops are refused with a message (brief: later).
+- Tests: `tests/test_m07_estimates.py` (6 tests; 31 pass). UI driven on the sandbox copy: 7.1 → 7.2 →
+  7.3 → 7.4 for Tamil Nadu Kharif Jowar (double-fold) and Paddy Kar (single-fold).
+
+**Files**: config.toml, core/paths.py, core/years.py, core/lookups.py, modules/registry.py,
+modules/m07_estimates/* (new), ui/main_window.py, ui/theme.py, ui/table.py, tests/test_m07_estimates.py,
+README §2, §2.1, §3, §5, Module 7, §8, §9.
+## 2026-11-29 — Module 7.1: compact picker, Basic Data (BD), Area Sheet and reports exactly as ESTIMATE.accdb
+
+**Request**: "In module 7.1, 1) reduce the height of field selection part by 1 cm …, Season, Sample and Crop
+selection side by side; 2) rename Experiments to "Basic Data (BD)"; 3) tick mark instead of cross, and tick
+boxes for the crop codes instead of Ctrl-selection; 4) the Area Sheet is not exactly like ESTIMATE.accdb —
+information flow and calculations have to be exactly the same for all tabs from Area Sheet to the end."
+
+**What / why**
+- **Picker** (`page_common.Picker`, used by 7.1 – 7.4): Season | Sample | Crop side by side in one row; crop
+  codes are a tick-box grid (`TickGrid`, 4 columns, scrolls after 3 rows). 7.1 status / warnings moved to the
+  bottom bar, Submit is a compact tile (`Small.Tile.TButton`). The selection row went from about 165 to about
+  88 px on a 125 % screen, so the tabs get that much more height.
+- **Tick boxes**: `theme._tick_checkbuttons` replaces the clam indicator (a cross) with drawn images — a green
+  box with a white tick — for every `ttk.Checkbutton`.
+- **Reverse engineering, second pass**: the Access forms and reports were exported to PDF (Access COM
+  `DoCmd.OutputTo`) and compared with the screen; the area-sheet queries (`Copy Of Query2`, `Query4`,
+  `variance`, `copy of merge`, `Copy of finalestimatequery`, `finalquery`) and the form's VBA were re-read.
+  Findings that changed the port:
+  - the area sheet lists only districts **with harvested experiments**; it holds **ratios for each district**
+    (conversion factor, driage ratio, recovery ratio, pre-filled from the setting form);
+  - merging is entered on the **absorbing** district (merge dist code = the district to add) and the
+    absorbed district gets merge dist code **1** (row zeroed; the VBA sets its ratios to 0); cf is summed;
+  - village = O/S `01`–`30` with 1 or 2 experiments, O/S taken within the district (E1 now as Access);
+  - `central harvest` does not filter REJ (E2 now as Access);
+  - flow BD → SAVE AND NEXT → AREA SHEET → NEXT → INTERMEDIATE TABLE → NEXT → variance → NEXT → %se → NEXT →
+    COMPILED DATA (report `BASIC DATA`).
+- **calc.py** rewritten on these rules (`district_stats`, `check_sheet`, `final_table`, `reports`); a missing
+  area propagates as Null like Access. Checks refuse what Access would silently miscount (merge source
+  without code 1, code 1 without a target, a district merged twice, non-numbers).
+- **prepare.py**: pages are lists of blocks (`page_blocks`) shown on screen by `PageView` and written to the
+  workbook by `excel.py` — Access captions, header fields (year, crop, STATE, driage ratio, season, sample,
+  prepared by, recovery ratio), numbered Variance columns, the (%) S.E. formula sheet with the values put in,
+  Compiled Data boxes and id. Access labels: single = CENTRAL / STATE + CROPNAME, else COMBINED, sample 12,
+  crop `<CROP_CD>00`.
+- **page_prepare.py**: tabs *Basic Data (BD) · Area Sheet ✎ · Intermediate Table · Variance · % S.E. ·
+  Compiled Data*, each with NEXT; Submit stops at BD like Access (no automatic calculation); typing a ratio
+  copies it to every district; editing merge dist code fills the name and applies code 1; later area edits
+  disable the report tabs until NEXT.
+- **data.py**: `basic_data()` (ESTIMATE BD columns + the form's AFF / COND check); HARVESTED without the REJ
+  filter. **store.py**: `district_area.csv` keeps `MERGE_CODE, MERGE_NAME` (was `MERGE_INTO`).
+- **excel.py**: `fields` blocks take pairs per row; `table` blocks take captions and a numbered header row.
+  **ui/table.py**: `set_df(headings=, numbered=)`, `set_cell()`, `last_edit`.
+
+**Verification**: every estimate stored in ESTIMATE.accdb — final table rebuilt from the stored district
+figures and area sheets: 151 / 151 match (merges and combined included); district figures from the
+experiments: 86 / 101 (the 15 others have duplicated / edited experiment rows in the accdb). New tests: the
+Access 1600 COMBINED estimate with a merge (yield 4242, Σ area 65, Σ avy·area 275726, variance column totals)
+and the village rule / area-sheet checks. 32 tests pass. UI driven on the sandbox (C+S Jowar, merge, all tabs).
+
+**Files**: `krishi_soft/modules/m07_estimates/{calc,prepare,data,store,excel,page_common,page_prepare,
+page_info,page_ttest,page_confidential}.py`, `krishi_soft/ui/{theme,table,components}.py`,
+`tests/test_m07_estimates.py`, `README.md` (Module 7.1, E1/E2/E4/E5, status).
+
+## 2026-11-29 — Module 7: entry boxes on the Area Sheet, Excel print layout, 7.2 as the Access form on one page
+
+**Request**: "in module 7.1, 1) Area, Merge Dist Code, Merge District Name already enabled for editing (white
+box, single click puts the cursor); 2) district codes saved as text in the Area Sheet of the Excel file (05 was
+text, 12 a number); 3) every sheet landscape, A4, 'Fit All Columns on One Page'; Variance and % SE columns no
+wider than needed; 4) Information Accompanying shown exactly like the Access form, on one page, entry fields
+editable from the start."
+
+**What / why**
+- `ui/form_grid.py` (new): `GridTable` draws form-style tables (headings, read-only boxes, white `Entry` boxes
+  that are always editable; `on_edit` per keystroke, `on_commit` when leaving a box) and `ScrollFrame`. Cells are
+  `core/cells.Cell` (no tkinter) so a service can describe a form and the screen and Excel both use it.
+- **7.1 Area Sheet** now a `GridTable`: area, merge dist code, merge district name and the three ratios are entry
+  boxes. Merge district name is free text as in Access: filled from the code when the code box is left, then
+  editable (`prepare.normalise_sheet` only fills a blank name). Merge logic runs when the code box is left, not
+  per keystroke (typing "10" passes through "1").
+- **Excel** (`excel.py`): every sheet (also sheets already in the file) gets A4, landscape, fit to 1 page wide
+  (`fitToWidth 1, fitToHeight 0`), narrow margins, centred. Widths: from the values and the longest word of a
+  heading (headings wrap; row height set); header fields of pages with tables are "label: value" boxes merged
+  over the columns they need, so a narrow column like "ni-mi" is not widened by "recovery ratio". Table option
+  `text` keeps code columns as text, left aligned (Area Sheet: CROPCODE, DISTRICT, merge dist code; BD: season,
+  crop, sample, state, district, O/S, EXPT). Old `Experiments (…)` sheets are dropped when 7.1 rewrites the book.
+- **7.2** re-ported from the form (controls and formulas re-read; form exported to PDF for the layout):
+  `info.layout()` describes the form's sections as cells; `page_info` places them like the form (header + 5-year
+  table left, receipt + yield classes right, ancillary, crop condition | reasons, dates | ID) on one scrolling
+  page; previous-year boxes, the 5-year table, prepared by and dates are entry boxes; previous PLANNED,
+  percentages and cum. % recalculate while typing. Formulas now as the form: ANALYSED = harvested − rejected,
+  NOT RECEIVED = no schedule, ancillary % over all harvested rows (Text204), yield classes by the form's
+  `< 1001 / < 5001 …` DCounts, previous PLANNED = sum of its parts, ID = state+season+sample(1/2/3)+crop00+year.
+  The previous-year estimates and CES (needed by 7.3 / 7.4, not on the Access form) are one extra box below the
+  form. `info.save(ia, values)` takes the entry boxes; the IA sheet is written from the same layout.
+
+**Verification**: 32 tests pass (new checks: print set-up of every 7.1 sheet, district codes text + left in the
+Area Sheet, previous PLANNED = sum, ID). UI driven on the sandbox: Area Sheet boxes are `Entry` widgets, white;
+7.2 previous values typed → PLANNED 56, %OF ANALYSED 89; save writes JOWAR.xlsx / JOWAR.csv; no errors.
+
+**Files**: `krishi_soft/core/cells.py`, `krishi_soft/ui/form_grid.py` (new); `krishi_soft/modules/m07_estimates/
+{info,page_info,page_prepare,prepare,excel}.py`; `tests/test_m07_estimates.py`; `README.md` (Module 7 code +
+Excel, 7.1 Area Sheet, 7.2).
+
+## 2026-11-29 — Module 7: read-only ratios, workbook sheet order, All_Crops.csv, 7.2 exactly as IA.pdf
+
+**Asked** (owner): 7.1 — conversion factor / driage ratio / recovery ratio on the Area Sheet not editable (like
+CROPCODE); workbook sheets in the order Compiled Data → Intermediate Table → % SE → Variance → Area Sheet → Basic
+Data (BD); `<Crop_Nm>.csv` becomes `All_Crops.csv` with one row per crop estimate. 7.2 — the screen exactly as
+`test-data/04_estimate/IA.pdf`, no table that is not on it; 5-year table = the 5 previous years with ICS
+`yield(%SE)` and CES `CES_yield(CES_%SE)` fetched and editable, CES saved back to `All_Crops.csv`; previous-year
+values fetched and editable; ID renamed `ID[State_Year_Season_Sample_CropCode(2-digit)]`, filled dynamically;
+due / submission dates editable and saved; YEAR, STATE, CROP, SEASON, SAMPLE, PREPARED BY pre-filled and
+editable; workbook `<Crop_cd>_<Season Name>_<Crop_Nm>.xlsx`; IA sheet as the PDF, A4 landscape, Fit Sheet on
+One Page.
+
+**Done**
+- 7.1: `prepare.AREA_EDITABLE` = area, merge dist code, merge district name; the ratio columns are read-only
+  boxes that still follow the ratio fields and code 1 (`page_prepare._sheet` reads every box with `get`).
+  `prepare.WORKBOOK_ORDER` orders the sheets per sample tag (C, S, C+S); the screen tabs keep the Access order.
+- Storage: `config.toml` `all_crops = "All_Crops.csv"` (replaces `crop_values`), `crop_workbook =
+  "{crop_cd}_{season_name}_{crop_nm}.xlsx"`; `paths.all_crops_file`, `paths.crop_workbook_file(…, crop_cd,
+  crop_nm)`. `store`: `CROPS_COLUMNS`, `make_id`, `all_crops`, `crop_row(s)`, `ces_of`, `latest_ces`,
+  `update_crop_rows` (key SEASON_CODE + CROP_CD + SAMPLE; writes only the given columns, so 7.2 and 7.3 fill
+  the same row). The RECORD = IA / ESTIMATE rows are gone: 7.2 writes `IA_<count>`, dates, prepared by, CES;
+  7.3 writes the estimate and T-test columns. `All_Est_Values.csv` stays the 7.1 result file (input of 7.3).
+- 7.2: `core.cells.Form` / `Placed` (boxes on a grid of equal columns) — `info.layout()` places every box of
+  IA.pdf (52 columns × 32 rows, coordinates measured on the PDF); `ui.form_grid.FormSheet` draws it (PDF
+  colours: blue headings, green entry boxes, pink footer), `excel._write_form` writes it with merged cells and
+  `fitToHeight 1` (kept when other sub-modules rewrite the book). The previous-year estimates / CES box is
+  removed (§8 E9). Year boxes re-fetch ICS / CES when a different year is typed. `info.form_id` builds the ID
+  from the header boxes (§8 E10). Save: current row, previous-year counts (typed / changed), CES of each
+  changed year on every row of the crop in that year, changed ICS → YIELD, PCT_SE, VARIANCE = (Y·%SE/100)², SE.
+- 7.3 / 7.4 read `All_Crops.csv`; CES = this year's or the latest of the 5 years before (`store.latest_ces`).
+
+**Verification**: 32 tests pass (flow test rewritten: 5-year table pre-filled `1000(5.20)` / `987(2.93)`,
+ID `33_2025-26_1_3_03` and its update from the SAMPLE box, bad CES refused, CES `1521(3.91)` saved as
+1521 / 3.91, previous counts read back, 7.3 keeps the 7.2 columns, one row per estimate, IA sheet
+`fitToHeight 1`, 7.1 sheet order). UI on the sandbox: Area Sheet ratio cells are labels; 7.2 drawn as IA.pdf,
+typing recalculates, Save writes `03_KHARIF_JOWAR.xlsx` + `All_Crops.csv`; Excel exports the IA sheet as one
+page.
+
+**Files**: `config.toml`, `krishi_soft/core/{paths,cells}.py`, `krishi_soft/ui/form_grid.py`,
+`krishi_soft/modules/m07_estimates/{store,info,page_info,prepare,page_prepare,ttest,confidential,excel}.py`,
+`tests/test_m07_estimates.py`, `README.md` (layout, config, Module 7 files, 7.1, 7.2, 7.3, 7.4, §8 E6, E9, E10,
+§9).
+
+## 2026-11-29 — Module 7: <Crop_cd>.xlsx, sample as selected, Estimate ID, district_area text codes, 7.2 tweaks, 7.3 as the T-test sheets
+
+**Asked** (owner): 7.1 — workbook `<Crop_cd>.xlsx`; every sheet shows the sample as selected ("Combined" when
+both); Compiled Data id = the Estimate ID of 7.2; `district_area.csv` with the 4-digit crop code as text and the
+2-digit crop code. 7.2 — open with defaults (not the 7.1 selection); `NA` allowed in ICS / CES yield; footer
+"NSO (FOD), AGRICULTURAL STATISTICS WING"; slightly larger font. 7.3 — calculations and UI reverse engineered
+from the sheets comb('c) / comb('S) / pool(p) of the single- and double-fold T-test workbooks; every T-test tab
+saved to its own sheet of the crop workbook.
+
+**Done**
+- 7.1: `config.toml` `estimate_workbook = "{crop_cd}.xlsx"`, `paths.estimate_workbook_file(…, crop_cd)`.
+  `prepare.sample_name` = Central / State / Combined (as selected), `sample_code` 1 / 2 / 3, `estimate_id` =
+  `store.make_id` (as 7.2). `prepare.sheet_name` = `<page> (<sample>[ <varieties>])` (varieties = last two
+  digits of the selected codes when not the whole crop; short tag over 31 characters) and `sheet_order` (sample,
+  varieties, then Compiled Data → … → Basic Data (BD)); BD and Area Sheet got the header line year / crop /
+  season / sample. `store`: `district_area.csv` gains `CROP_CD`; code columns `SAMPLES, CROP_CD, CROPCODES,
+  DISTRICT, MERGE_CODE` written as `="…"` (`excel_text`) and read back plain (`plain_text`, `_area_file`).
+  `excel.sheet_names` closes the read-only workbook (it kept the file locked, so a rewrite failed).
+  `page_prepare` finds the area table block by kind (the page has a header block now).
+- 7.2: `page_info.on_show` removed (no hand-over from 7.1). `info.NA` / `NA_WORDS`: `with_se`, `parse_with_se`
+  accept NA, saved as `NA`; `store.latest_ces` and 7.4 `ready` skip non-numbers. Footer changed. Font 10 pt.
+- Form machinery generalised: `core.cells.Cell.style`, `KIND_STYLE` / `style_of` (fill, bold, border box / none /
+  bottom / top, size, underline), `Form.widths / heights / hidden_rows / font_size / indent`; `FormSheet` and
+  `excel._write_form` draw / write any Form (fraction lines, hidden rows, per-column widths); labels starting
+  with "=" are written as text.
+- 7.3: `ttest_sheets.py` (`comb_form`, `pool_form`) places every box of the sheets (rows / columns as the
+  workbooks; single-fold hides rows 1-4, 7-10, 15-16, 24-36 as the sheets do; n-fold adds variety rows).
+  `ttest.xround` = Excel ROUND for Y, V, S.E., % S.E., t; `add_tests`, `sheet_inputs`, `sheet_form`;
+  the tabs show the forms; sheets T-test Central / State / Pooled are those forms. The Inputs tab is gone (its
+  values are on the sheets: data for confidential sheet, FOR T TEST).
+
+**Verification**: 33 tests pass (new `test_ttest_sheets_match_workbooks`: double-fold Central / State / Pooled and
+single-fold Central reproduce the workbook values box by box — 2539, 14538, 120.57, 4.75, t 0.35 / 3.23
+Significant; 2326, 30879, 175.72, 7.55; 2471, 9884, 99.42, 4.02, t 0.21 / 3.17 / 1; single 3529, t 1.03 / 0.6,
+CES variance 2983 — hidden rows and one-page print in the written sheet; flow test: `03.xlsx`, sheet names and
+order, sample on every sheet, id `33_2025-26_1_1_03`, `district_area.csv` text codes, NA saved and read back,
+footer). Sandbox: 7.1 × 4 runs → `03.xlsx` with 24 sheets in order; 7.2 opens blank; 7.3 double-fold Jowar
+shown as the sheets; Excel export of T-test Central shows `= √` (not `#NAME?`).
+
+**Files**: `config.toml`, `krishi_soft/core/{cells,paths}.py`, `krishi_soft/ui/form_grid.py`,
+`krishi_soft/modules/m07_estimates/{prepare,page_prepare,store,excel,info,page_info,ttest,ttest_sheets (new),
+page_ttest,confidential}.py`, `tests/test_m07_estimates.py`, `README.md` (layout, config, Module 7 files, 7.1
+step 8, 7.2, 7.3, §8 E11–E13, §9).
+
+## 2026-11-29 — Module 7: one workbook per crop, sheet names C_/S_/Comb_, CropWise_District_Area.csv, IA sheet, 7.4 as conf('P)
+
+**Asked** (owner): 7.1 — workbook `<Crop_cd>_<Season_Nm>_<Crop_Nm>.xlsx`; sheet names ending `C_<Crop_Code>`
+(C Central, S State, Comb both); `district_area.csv` → `CropWise_District_Area.csv` without SAMPLES, CROP_CD,
+MERGE_CODE, MERGE_NAME, area saved / fetched on CROPCODE + DISTRICT only. 7.2 — the form saved as sheet "IA"
+before the other sheets. 7.3 — T-test sheets after IA: Pooled, Central, State. 7.4 — screen and sheet exactly as
+conf('P) of double-fold 02 State.xlsx (same formulas and layout), editable boxes after remark lines (2) and (3),
+the sheet first in the workbook.
+
+**Done**
+- One workbook per crop: 7.1 writes into `paths.crop_workbook_file` (`estimate_workbook` removed from config /
+  paths). `prepare.area_crop` (4-digit code, or `<CROP_CD>00` for several codes), `sheet_name` =
+  `<page> <C|S|Comb>_<code>`, `sheet_order` = `info.SHEET_ORDER` (Confidential Sheet, IA, T-test Pooled / Central
+  / State) then the 7.1 runs (C, S, Comb, code; Compiled Data → … → BD).
+- `config.toml` `district_area = "CropWise_District_Area.csv"`; `store.AREA_COLUMNS` = CROPCODE, DISTRICT,
+  DISTRICTNAME, AREA, UPDATED_ON; `area_sheet` / `save_area_sheet(…, cropcode, …)` keyed on CROPCODE + DISTRICT
+  (codes as Excel text); merge codes start blank each run.
+- 7.2: `IA_SHEET = "IA"`, the old "Information Accompanying" sheet is dropped on save.
+- 7.4: `confidential.py` rewritten — `agency_row` / `finish` (the sheet's formulas: J = ROUND(√V·100/Y, 1) for
+  Central, 2 for State / Pooled; Q, S differences; R, T stars from SIG_PREV / SIG_CES; U18 = U14 + U16 …; W),
+  `layout` (Form B–W × rows 3–29 with the sheet's widths / heights, Hindi captions, number formats 0.00 / 0.0,
+  editable REASONS / REMARKS boxes), `save` (remarks → All_Crops.csv `CONF_REASONS`, `CONF_REMARKS`; sheet first),
+  `generate`. Page: FormSheet + *Save Confidential Sheet*. Cell styles gained `border: tb` and `fmt`.
+- `excel._value` keeps "1." as text.
+
+**Verification**: 34 tests pass (new `test_confidential_matches_workbook`: Central 5.0 / −2.38 / 20.16 * /
+100.0, State 8.69 / 9.82 / 10.08 / 95.0, Pooled 4.36 / 1.27 / 16.94 * / 80 / 78 / 97.5 — the values of conf('P);
+flow tests: workbook name, `C_0311` / `S_0300` sheet names and order, CropWise file columns and Excel-text codes,
+area reused per CROPCODE + DISTRICT across samples, Comb sheet name, remarks saved and read back, workbook order
+Confidential Sheet, IA, T-test Pooled / Central / State, then 7.1). Sandbox: 4 runs + 7.2 + 7.3 + 7.4 in the app,
+Excel lists the sheets in that order; the Confidential Sheet exports as one page like conf('P).
+
+**Files**: `config.toml`, `krishi_soft/core/{cells,paths}.py`, `krishi_soft/ui/form_grid.py`,
+`krishi_soft/modules/m07_estimates/{prepare,store,info,confidential,page_confidential,excel}.py`,
+`tests/test_m07_estimates.py`, `README.md` (layout, config, Module 7 files, 7.2, 7.3, 7.4, §8 E7, E8, E11, E12,
+E14, E15, §9).
+
+## 2026-11-29 — Module 7: area fetch, no ratio columns, short sheet names, T-test button, Confidential as conf('P)
+
+**Asked** (owner): 7.1 — Area Sheet fetches area from `CropWise_District_Area.csv` on CROPCODE + DISTRICT; no
+conversion factor / driage / recovery columns per row; sheets `Compiled (C_0311)`, `Intermediate (…)`, `%SE (…)`,
+`Variance (…)`, `Area (…)`, `BD (…)`. 7.2 — *T-test* enabled when everything is already saved; disabled after an
+edit until Save. 7.4 — sheet `Confidential`; font, size, layout, styling, scaling and Page Break View exactly as
+conf('P); U25 "निदेशक" → "निदेशक / उप निदेशक".
+
+**Done**
+- Area fetch: the owner's real file had codes without leading zeros (`5`, `9`) and rows without CROPCODE —
+  `store._area_file` now restores zeros (`crop4`, `pad(…, 2)`), blank areas are skipped, saved rows are
+  normalised too.
+- Area Sheet: `prepare.AREA_SHOWN` (no ratio columns) on screen and in the Excel sheet (ratios once in its header
+  fields); `page_prepare._sheet` gives every district the ratio boxes' values (0 for merge dist code 1).
+- `prepare.SHEET_SHORT`, `sheet_name` = `<short> (<C|S|Comb>_<code>)`, `SHEET_RE` / `sheet_order` for the new
+  names; a run drops its sheets of the earlier names.
+- 7.2: `IAData.saved` (IA_PLANNED in this year's row); `page_info._next_state` compares the boxes with the values
+  last loaded / saved.
+- 7.4: `SHEET = "Confidential"` (old "Confidential Sheet" dropped); layout at the sheet's own addresses (column A
+  9.11, rows 1–2 empty, B3:W29), default row height 24, `Form.font_name` Mangal, `valign` top, `wrap` off, black
+  `line_color`, style `weight` medium / thin, `Form.print_area`, `Form.page` → `excel._own_page_setup` (A4
+  landscape, scale 90, margins 0 / header-footer 0.51", centred, Page Break Preview zoom 85); `_print_setup`
+  leaves Page Break Preview sheets alone. The director line (U25 of the previous version = V27 of conf('P)) reads
+  "निदेशक / उप निदेशक". FormSheet: font family per form, top anchoring, rows in points (`winfo_fpixels`).
+
+**Verification**: 34 tests pass (new checks: Area sheet without ratio columns and with the ratios in its header;
+area read from a file edited in Excel (311 / 1); `(C_0311)` names and order; `IAData.saved`; Confidential: name,
+V27 text, Mangal 16 / bold / top, scale 90, landscape, A4, print area B3:W29, Page Break Preview 85, margins 0,
+centred, medium / thin rules, column A 9.11, row 7 3.6). Sandbox in the app: area 100 fetched, T-test button
+normal after load → disabled after an edit → normal when undone or saved; Excel exports Confidential as one page
+at 90 % looking like conf('P).
+
+**Files**: `krishi_soft/core/cells.py`, `krishi_soft/ui/form_grid.py`, `krishi_soft/modules/m07_estimates/{prepare,
+page_prepare,store,info,page_info,confidential,excel}.py`, `tests/test_m07_estimates.py`, `README.md`.
+
+## 2026-11-29 — Module 7.4: Save Estimate PDF
+
+**Asked** (owner): after *Save Confidential Sheet*, enable *Save Estimate PDF*; it saves every sheet of
+`<Crop_cd>_<Season_Nm>_<Crop_Nm>.xlsx`, first to last, into `<Crop_cd>_<Season_Nm>_<Crop_Nm>.pdf`.
+
+**Decision**: the PDF is made by Microsoft Excel ("Save as PDF" of the whole workbook), so every sheet keeps its
+own print set-up (Confidential at 90 % with its print area, the forms on one page, the tables fit to width) and
+looks as printed from Excel. pywin32 is not installed and not in requirements, so Excel is driven through
+PowerShell COM (`powershell -NoProfile -Command`, paths passed in environment variables, no window). Needs
+Excel on the PC (it is used to check every sheet already); a clear message when Excel cannot start or the PDF is
+open in a viewer.
+
+**Done**: `krishi_soft/core/office.py` `excel_to_pdf(xlsx, pdf)` (temp file in the same folder, moved into place);
+`config.toml` `crop_pdf`, `paths.crop_pdf_file`; `confidential.save_pdf(res)`; page: *Save Estimate PDF* button
+next to *Save Confidential Sheet*, enabled only after a successful save, disabled again when a remark differs from
+the saved text (enabled when changed back), and on a new crop / Generate.
+
+**Verification**: 35 tests pass (new `test_estimate_pdf_has_every_sheet_in_order`, skipped without Excel: three
+sheets → one PDF of three pages, no temp file left, missing workbook → FileNotFoundError). Sandbox in the app:
+button disabled after Generate, enabled after Save, disabled after an edit and enabled when undone; the PDF has
+the workbook's sheets in order (Confidential, IA, T-test Pooled / Central / State, then the 7.1 sheets), landscape.
+
+**Files**: `krishi_soft/core/office.py` (new), `krishi_soft/core/paths.py`, `config.toml`,
+`krishi_soft/modules/m07_estimates/{confidential,page_confidential}.py`, `tests/test_m07_estimates.py`,
+`README.md` (stack, layout, config, Module 7 files, 7.4).

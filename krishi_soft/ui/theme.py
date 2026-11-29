@@ -74,6 +74,8 @@ def apply_theme(root: tk.Tk) -> ttk.Style:
     s.configure("Section.TLabel", foreground=P["soil"], font=(FONT, 11, "bold"))
     s.configure("Error.TLabel", foreground=P["error"], font=(FONT, 12, "bold"))
     s.configure("Ok.TLabel", foreground=P["primary"], font=(FONT, 12, "bold"))
+    s.configure("StatusError.TLabel", foreground=P["error"], font=(FONT, 10, "bold"))     # long status texts
+    s.configure("StatusOk.TLabel", foreground=P["primary"], font=(FONT, 10, "bold"))
     s.configure("ErrorBanner.TLabel", background=P["error_bg"], foreground=P["error"],
                 font=(FONT, 12, "bold"), padding=(12, 8))
     s.configure("OkBanner.TLabel", background=P["primary_light"], foreground=P["primary_dark"],
@@ -92,6 +94,7 @@ def apply_theme(root: tk.Tk) -> ttk.Style:
           background=[("disabled", P["disabled_bg"]), ("pressed", P["primary_dark"]), ("active", P["primary_mid"])],
           foreground=[("disabled", P["disabled_fg"])],
           lightcolor=[("active", P["primary_mid"])])
+    s.configure("Small.Tile.TButton", font=(FONT, 13, "bold"), padding=(30, 9))     # Tile, compact (page tops)
     s.configure("State.TButton", background=P["surface"], foreground=P["primary_dark"], bordercolor=P["primary_light"],
                 lightcolor=P["surface"], darkcolor=P["primary_light"], font=(FONT, 11, "bold"), padding=(6, 14))
     s.map("State.TButton",
@@ -99,14 +102,17 @@ def apply_theme(root: tk.Tk) -> ttk.Style:
           foreground=[("disabled", P["disabled_fg"])],
           bordercolor=[("disabled", P["border"]), ("active", P["accent"])],
           darkcolor=[("active", P["accent"])])
-    for name, bg in (("Nav.TButton", P["primary_dark"]), ("NavActive.TButton", P["primary"])):
+    for name, bg in (("Nav.TButton", P["primary_dark"]), ("NavActive.TButton", P["primary"]),
+                     ("NavSub.TButton", P["primary_dark"]), ("NavSubActive.TButton", P["primary"])):
+        sub = "Sub" in name                                   # sub-modules (7.1 ...): smaller, tighter rows
         s.configure(name, background=bg, foreground="#EAF3E6", bordercolor=bg, lightcolor=bg, darkcolor=bg,
-                    font=(FONT, 10, "bold" if "Active" in name else "normal"), padding=(14, 9), anchor="w",
-                    focuscolor=bg)
+                    font=(FONT, 9 if sub else 10, "bold" if "Active" in name else "normal"),
+                    padding=(14, 5) if sub else (14, 9), anchor="w", focuscolor=bg)
         s.map(name, background=[("active", P["primary_mid"])], foreground=[("active", P["white"])],
               lightcolor=[("active", P["primary_mid"])], darkcolor=[("active", P["primary_mid"])],
               bordercolor=[("active", P["primary_mid"])])
     s.configure("NavActive.TButton", foreground=P["accent_light"])
+    s.configure("NavSubActive.TButton", foreground=P["accent_light"])
     s.configure("Home.TButton", background=P["accent"], foreground=P["primary_dark"], bordercolor=P["accent"],
                 lightcolor=P["accent"], darkcolor=P["accent"], font=(FONT, 10, "bold"), padding=(12, 6))
     s.map("Home.TButton", background=[("active", "#EBBA4A")])
@@ -142,7 +148,62 @@ def apply_theme(root: tk.Tk) -> ttk.Style:
         s.map(f"{orient}.TScrollbar", background=[("active", P["select"])])
     s.configure("TSeparator", background=P["border"])
     s.configure("TPanedwindow", background=P["bg"])
+    _tick_checkbuttons(root, s)
     return s
+
+
+def _box_image(root: tk.Tk, size: int, fill: str, border: str, tick: str | None) -> tk.PhotoImage:
+    """A check box drawn pixel by pixel: rounded square, optional tick mark (anti-aliased)."""
+    img = tk.PhotoImage(master=root, width=size, height=size)
+    a, b, c = (0.22 * size, 0.52 * size), (0.42 * size, 0.72 * size), (0.78 * size, 0.30 * size)
+
+    def seg(px, py, p, q):
+        (x1, y1), (x2, y2) = p, q
+        dx, dy = x2 - x1, y2 - y1
+        k = max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy)))
+        return math.hypot(px - (x1 + k * dx), py - (y1 + k * dy))
+
+    rows = []
+    for y in range(size):
+        row = []
+        for x in range(size):
+            corner = (x in (0, size - 1)) and (y in (0, size - 1))
+            if corner:
+                color = P["surface"]
+            elif x in (0, size - 1) or y in (0, size - 1):
+                color = border
+            else:
+                color = fill
+                if tick:
+                    d = min(seg(x + 0.5, y + 0.5, a, b), seg(x + 0.5, y + 0.5, b, c)) - 0.09 * size
+                    if d < 0.5:
+                        color = _mix(fill, tick, max(0.0, min(1.0, (0.5 - d) / 0.9)))
+            row.append(color)
+        rows.append("{" + " ".join(row) + "}")
+    img.put(" ".join(rows))
+    return img
+
+
+def _tick_checkbuttons(root: tk.Tk, s: ttk.Style) -> None:
+    """Check boxes show a tick (✓) when selected — the clam theme draws a cross."""
+    size = max(14, round(16 * float(root.tk.call("tk", "scaling")) / 1.333))
+    imgs = {"off": _box_image(root, size, P["surface"], P["muted"], None),
+            "on": _box_image(root, size, P["primary"], P["primary_dark"], P["white"]),
+            "off_dis": _box_image(root, size, P["disabled_bg"], P["disabled_fg"], None),
+            "on_dis": _box_image(root, size, P["disabled_bg"], P["disabled_fg"], P["disabled_fg"]),
+            "off_act": _box_image(root, size, P["primary_light"], P["primary"], None)}
+    root._tick_images = imgs                          # keep references (Tk images are garbage-collected)
+    if "Tick.indicator" not in s.element_names():
+        s.element_create("Tick.indicator", "image", imgs["off"],
+                         ("selected", "disabled", imgs["on_dis"]), ("disabled", imgs["off_dis"]),
+                         ("selected", imgs["on"]), ("active", imgs["off_act"]), padding=(0, 0, 6, 0), sticky="")
+    s.layout("TCheckbutton", [("Checkbutton.padding", {"sticky": "nswe", "children": [
+        ("Tick.indicator", {"side": "left", "sticky": ""}),
+        ("Checkbutton.focus", {"side": "left", "sticky": "w", "children": [("Checkbutton.label", {"sticky": "nswe"})]})]})])
+    s.configure("TCheckbutton", padding=(2, 2))
+    s.map("TCheckbutton", background=[("active", P["bg"])])
+    s.configure("Card.TCheckbutton", background=P["surface"])
+    s.map("Card.TCheckbutton", background=[("active", P["surface"])])
 
 
 # ---------------------------------------------------------------- drawn artwork

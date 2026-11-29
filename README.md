@@ -34,6 +34,7 @@ schedules, **validate** them, and prepare **estimates**.
 | UI | **tkinter + ttk** (standard library) | owner's choice (2026-11-28); no extra install, native Windows desktop window. Tiles = large `ttk.Button`s, dropdowns = `ttk.Combobox`, tables = `ttk.Treeview` (+ scrollbars), cell editing = `Entry` overlay on the Treeview, long jobs on a worker thread with a progress bar |
 | Data | **pandas**, all CSVs read as `dtype=str` | codes have leading zeros (`0623`, `01`) that must never be lost |
 | Excel | **openpyxl** (via pandas) | Master List `.xlsx` |
+| PDF | **Microsoft Excel** through PowerShell COM (`core/office.py`) | 7.4 *Save Estimate PDF*: the crop workbook exactly as Excel prints it; no extra Python package |
 | Access `.mdb` | **pyodbc** + *Microsoft Access Driver (\*.mdb, \*.accdb)* | driver is present on this PC (64-bit ACE) |
 | Word export | **lxml** + `zipfile` (ported from `c03_viewschedule.py`) | fills the `as20.docx` template without needing Word |
 | Config | **config.toml** (stdlib tomllib) | all folder / file names in one editable file |
@@ -61,18 +62,21 @@ All folder and file names below come from **`config.toml`** (§2.1); the code ne
 │   │   ├── csv_store.py            #   read_csv_str(), write_csv_atomic(), replace_groups()
 │   │   ├── lookups.py              #   crop_info.csv (CropInfo), state_info.csv (auto-registers new states)
 │   │   ├── repo.py                 #   load/save Master List, RC7 and block CSVs (cached on mtime)
+│   │   ├── office.py               #   Excel -> PDF through PowerShell COM (7.4)
 │   │   ├── schedule_rules.py       #   field-sync rules (WEIGHT->QTYG …) shared by M5 & M6
 │   │   ├── report.py               #   RunReport: summary tables + ERROR/WARNING lines, saved to z99_logs
 │   │   └── log.py                  #   app logger -> logs/krishi_soft.log
 │   ├── modules/
 │   │   ├── registry.py             # ordered ModuleSpec list -> builds the workspace left pane
-│   │   ├── placeholder_page.py     # page for modules not yet specified (7, 8, 9)
+│   │   ├── placeholder_page.py     # page for modules not yet specified (8, 9)
 │   │   ├── m01_master_list/        # reader.py (sheets, headers) + service.py   (UI = Home page)
 │   │   ├── m02_import_schedules/   # mdb_reader.py + excel_reader.py (stub) + service.py + page.py
 │   │   ├── m03_control_register/   # service.py + page.py
 │   │   ├── m04_nr/                 # service.py + page.py
 │   │   ├── m05_view_edit/          # service.py + docx_export.py (port of c03) + page.py
-│   │   └── m06_validation/         # rules.py (rule registry) + service.py + page.py
+│   │   ├── m06_validation/         # rules.py (rule registry) + service.py + page.py
+│   │   └── m07_estimates/          # 7.1-7.4: calc.py (Access port), prepare/info/ttest/confidential.py,
+│   │                               #   data.py, store.py, excel.py, selection.py, page_*.py
 │   └── ui/
 │       ├── theme.py                # agriculture theme: palette, ttk styles, drawn FieldBanner / leaf / icon
 │       ├── main_window.py          # Tk root: Home <-> Workspace frames, status bar, run_task()
@@ -96,6 +100,8 @@ All folder and file names below come from **`config.toml`** (§2.1); the code ne
 │   │                                        └── Season_<code>/Central_NR.csv, State_NR.csv   (one season)
 │   ├── a05_Schedule_print/<State>/<YYYY-YY>/<UID>.docx, edit_log.csv
 │   ├── a06_validation/<State>/<YYYY-YY>/validated/…, validation_failed.csv
+│   ├── a07_Estimates/<State>/<YYYY-YY>/<Season Name>/<Crop_cd>_<Season Name>_<Crop_Nm>.xlsx,
+│   │                                   All_Est_Values.csv, CropWise_District_Area.csv, All_Crops.csv
 │   └── z99_logs/                   #   <timestamp>_masterlist_errors.csv, _schedule_import_errors.csv
 ├── logs/krishi_soft.log            # application log (git-ignored)
 ├── tests/                          # pytest: each test runs on its own temp config + folders
@@ -109,8 +115,8 @@ All folder and file names below come from **`config.toml`** (§2.1); the code ne
 | Section | Keys | Meaning |
 |---|---|---|
 | `[folders]` | `import_masterlist, import_schedules, artifacts, resources, logs` | top-level folders; relative paths resolve against the folder holding `config.toml`; absolute paths are allowed (e.g. a shared drive) |
-| `[artifacts]` | `common_db, masterlist_db, imported_schedules, control_register, nr, schedule_print, validation, run_reports` | sub-folders of `artifacts` |
-| `[files]` | `crop_info, district_info, state_info, masterlist ({state},{year}), control_register, central_nr, state_nr, validated_dir, validation_failed, ignored_errors, edit_log, schedule_docx ({uid}), schedule_template, app_log` | file names / patterns |
+| `[artifacts]` | `common_db, masterlist_db, imported_schedules, control_register, nr, schedule_print, validation, estimates, run_reports` | sub-folders of `artifacts` |
+| `[files]` | `crop_info, district_info, state_info, masterlist ({state},{year}), control_register, central_nr, state_nr, nr_season_dir ({season}), validated_dir, validation_failed, ignored_errors, all_est_values, district_area, crop_workbook ({crop_cd},{season_name},{crop_nm}), crop_pdf ({crop_cd},{season_name},{crop_nm}), all_crops, edit_log, schedule_docx ({uid}), schedule_template, app_log` | file names / patterns |
 | `[import]` | `masterlist_patterns, schedule_patterns` | which files the import buttons pick up |
 
 To run against another data location, copy `config.toml`, edit it, and start with
@@ -145,8 +151,10 @@ Rules every module follows:
    No UID/year logic outside `core/uid.py` / `core/years.py`.
 3. **Modules communicate only through artifacts on disk**, loaded via `core/repo.py`. Exception:
    Module 4 calls Module 3's `build_cr_rc7()` (the brief makes NR reuse step 1 of Module 3).
-4. **Registry-driven navigation**: `modules/registry.py` holds `ModuleSpec(number, title, page)`;
+4. **Registry-driven navigation**: `modules/registry.py` holds `ModuleSpec(key, title, page, parent)`;
    the left pane and routing are generated from it. Adding a module = package + one registry line.
+   Sub-modules (7.1 …) have `parent = "7"`; the heading (`page=None`) opens its first sub-module. A page
+   may define `on_show()` (called each time it is opened).
 5. **Strings, not numbers**: every CSV is read with `dtype=str, keep_default_na=False` and written
    `encoding="utf-8-sig"` (Excel-friendly, keeps Hindi names). Numeric conversion only where maths happens.
 6. **Atomic, idempotent writes**: write `*.tmp` then `replace()`. Re-running any module with the same
@@ -222,7 +230,8 @@ Home ─(Year ▼)────────────────────�
 State workspace                                               │
   top bar:  ⟵ Home   Year ▼   State ▼   (changeable on every page)
   left pane: 2 Import Schedules · 3 Control Register · 4 Generate NR · 5 View/Edit ·
-             6 Validate · 7 Estimate · 8 Aggregation · 9 Module 9
+             6 Validate · 7 Crop Estimates (7.1 Prepare Estimate · 7.2 Information Accompanying ·
+             7.3 T-test · 7.4 Confidential Sheet) · 8 Aggregation · 9 Module 9
   status bar: current task + progress bar
 ```
 
@@ -476,18 +485,240 @@ ignores **all current errors of the selected schedules** and re-validates at onc
   `STAT, YR, SESON, ST, CROPCODE, DIST, VILL, EXPNO, CROPER, ERROR_FIELD, ERROR` (also shown on screen;
   `CROPER` is copied from that schedule's Sch20RC7 row for information — it does not change any check).
 
-### Module 7 — Estimate Preparation  `m07_estimate/`  *(specification incomplete)*
+### Module 7 — Crop Estimates  `m07_estimates/`
 
-**Given** Home page fields Season (`SESON`), Sample (`ST`), Crop code (4-digit).
-**Proposed** (from the legacy `test-data/04_estimate/ESTIMATE.accdb`, to be confirmed):
-- Input = `a06_validation/…/validated/` only.
-- District-wise table: villages (SELORDER) × experiments, `NETWEIGHT` per plot, counts of
-  Good/Normal/Below-normal/Damaged, Analysed/Missed/Lost/Rejected/NR, yield-class distribution.
-- Per crop parameters (conversion factor from plot size, driage ratio, recovery ratio) and district
-  area → district & state average yield (kg/ha) and its variance / %SE (two-stage: village → experiment).
-- Output `artifacts/a07_estimate/<State>/<YYYY-YY>/<SEASON>_<SAMPLE>_<CROPCODE>/…`.
+**Purpose** Yield estimates of a crop and their checks, in four sub-modules with their own pages:
+**7.1 Prepare Estimate · 7.2 Information Accompanying · 7.3 T-test · 7.4 Confidential Sheet**. The left
+pane lists them under *7 Crop Estimates*; clicking 7 (or 7.1) opens 7.1. Each page ends with a button to the
+next one, which carries the selection over (`app.est_ctx`).
 
-**Needed before build**: formulas, the source of district areas, conversion/driage/recovery tables.
+**Reverse engineering** (2026-11-29). `ESTIMATE.accdb` was read through DAO / Access automation on a copy:
+65 saved queries, 17 forms, 4 reports (`INTERMEDIATE TABLE`, `variance`, `%se`, `BASIC DATA`) and the
+embedded button macros that chain them (form `query` → *NEW ESTIMATE* → form `estimate` → *SAVE AND
+NEXT* → form `area estimate` → *NEXT* → the reports). The T-test / Confidential logic comes from the formulas
+of the sheets `comb('c)`, `comb('S)`, `pool(p)`, `conf('P)` in `test-data/04_estimate/T-test and Confidential`.
+**Check:** `calc.py` was run on the experiments and area sheets stored in the accdb for each of its saved
+estimates. 85 of 101 match Access in every district column (village, n, Σy, Σy², Σ(Σy_v)²/n_v, i, yields,
+avy·area …). The other 16 differ only because the accdb's experiment table was later appended twice or
+edited. Example: State PADDY_KAR 2025-26 = yield 3545, variance 19736, the same numbers as the
+single-fold T-test workbook.
+
+**Code** `m07_estimates/`: `selection.py` (pickers + rules), `data.py` (experiments of a selection),
+`calc.py` (the Access estimate), `prepare.py` (7.1), `info.py` (7.2), `ttest.py` + `ttest_sheets.py` (7.3),
+`confidential.py` (7.4), `store.py` (CSV files), `excel.py` (sheets in .xlsx), `page_*.py` (one page per
+sub-module), `page_common.py` (shared Season / Sample / Crop picker — one compact row of tick boxes — and
+`PageView`, which draws a page's blocks on screen exactly as `excel.py` writes them). Form-style screens (7.1
+Area Sheet) use `ui/form_grid.py` — `GridTable` (boxed cells; data-entry cells are white `Entry` boxes,
+always editable, one click puts the cursor in) and `ScrollFrame`; their cells are `core/cells.Cell`. A printed
+form reproduced box by box (7.2 as IA.pdf, 7.3 as the T-test sheets) is a `core/cells.Form` (boxes on a grid
+of columns with given widths, row heights, hidden rows; styles per kind in `core/cells.KIND_STYLE`),
+drawn by `FormSheet` and written by `excel.py` with merged cells.
+
+**Excel** (`excel.py`, every workbook of Module 7): each sheet is set for printing — A4, **landscape**, scaling
+*Fit All Columns on One Page* (fit to 1 page wide, any number of pages tall). Column widths come from the
+values (a long heading wraps instead of widening its column — Variance, % S.E.); on sheets with tables the
+header fields are written as "label: value" boxes laid over the columns so they do not widen them. Code
+columns (district, O/S, crop, sample, merge dist code …) are written as text, so `05` and `12` are both text and
+left aligned. A form sheet (*IA*, *T-test …*) is printed A4 landscape, *Fit Sheet on One Page*; *Confidential* keeps the print
+set-up and view of conf('P) (scale 90 %, no margins, centred, Page Break Preview at 85 %).
+
+**Output folder** `artifacts/a07_Estimates/<State>/<YYYY-YY>/<Season Name>/` (Season Name = Master List
+`SEASONNAME`):
+
+| File | Written by | Content |
+|---|---|---|
+| `<Crop_cd>_<Season Name>_<Crop_Nm>.xlsx` (`03_KHARIF_JOWAR`) | 7.1 – 7.4 | **one workbook per crop**: `Confidential` (7.4), `IA` (7.2), `T-test Pooled`, `T-test Central`, `T-test State` (7.3) always first in this order, then every 7.1 run: `<page> (<C\|S\|Comb>_<crop code>)` with the pages `Compiled`, `Intermediate`, `%SE`, `Variance`, `Area`, `BD` in this order — C Central, S State, Comb both samples; crop code = the 4-digit code, or `<CROP_CD>00` when several codes are estimated together (`Compiled (C_0311)`, `Area (Comb_0300)`); runs ordered C, S, Comb, then crop code; a run removes its sheets of earlier names (`Compiled Data C_0311`). Every 7.1 sheet shows `sample: Central / State / Combined` (on screen the tabs keep the Access order BD → Compiled Data) |
+| `All_Est_Values.csv` | 7.1 | one row per estimate, unique on `STATE, YEAR, SEASON, CROP_CD, SAMPLES, CROPCODES`: `YIELD, VARIANCE, AREA, PLANNED, ANALYSED` (+ `SE, PCT_SE, REJECTED`, ratios, `PREPARED_BY, UPDATED_ON`) |
+| `CropWise_District_Area.csv` | 7.1 | the area typed on the area sheet, one row per `CROPCODE + DISTRICT` (saved and fetched on these two only, whatever the sample): `CROPCODE, DISTRICT, DISTRICTNAME, AREA, UPDATED_ON`; CROPCODE as in the sheet names (`0311`, `0300`); CROPCODE and DISTRICT written as Excel text `="0311"` (read back without the `="…"`). Merge dist codes are not kept — the sheet starts without merges |
+| `<Crop_cd>_<Season Name>_<Crop_Nm>.pdf` | 7.4 | every sheet of the crop workbook, first to last (*Save Estimate PDF*) |
+| `All_Crops.csv` | 7.2 – 7.4 | **one row per crop estimate**, unique on `SEASON_CODE + CROP_CD + SAMPLE` (Central / State / Pooled): `ID` (State_Year_Season_Sample_CropCode, e.g. `33_2025-26_1_3_03`), `STATE_CODE, STATE, YEAR, SEASON_CODE, SEASON, SAMPLE_CODE, SAMPLE, CROP_CD, CROP_NM`; 7.3: `YIELD, PCT_SE, VARIANCE, SE, AREA, PLANNED, ANALYSED, FOLD, T_/SIG_ PREV, CES, CS`; 7.2: `CES_yield, CES_%SE, PREPARED_BY, DUE_DATE, SUBMISSION_DATE, IA_<count>` (IA_PLANNED, IA_ANALYSED, IA_MISSED … IA_OTHERS); `SOURCE, UPDATED_ON`. Each sub-module updates only its own columns of a row |
+
+Ratios **DRIAGE_RATIO, RECOVERY_RATIO, CONVERSION_FACTOR** live in `crop_info.csv` (per STATE + SEASON +
+CROPCODE). 7.1 reads them and writes edited values back (`lookups.set_crop_values`; the owner's other
+columns are untouched).
+
+#### 7.1 Prepare Estimate — `prepare.py`, `calc.py`, `page_prepare.py`
+
+**UI** one compact row: Season (one) · Sample (tick boxes, one or both) · Crop code(s) (tick-box grid,
+4 columns, scrolls after 3 rows; several codes only when they share the 2-digit `CROP_CD`) · **Submit** ·
+*Open estimates folder*. Status / warnings and the result line sit at the bottom next to *Information
+Accompanying ⟶*. The pages follow the Access screens in the same order, each tab with a **NEXT** button
+(tabs stay disabled until their step is reached; editing the area sheet afterwards disables the report tabs
+until NEXT is pressed again):
+
+| Tab | Access object | Content |
+|---|---|---|
+| Basic Data (BD) | form `estimate` ("ESTIMATE BD") | SEASON, CROP, CROPNAME, SAMPLE, STATE, DISTRICT, DISTRICTNAME, O/S, EXPT, INSPSTATE, REJ, NETWEIGHT, SEED, irr, FERT, MANR, PEST, COND, AFF, the form's AFF / COND check (FALSE: AFF 0 with COND 3/4, or AFF > 0 with COND 1/2), VALIDATED, USED |
+| Area Sheet ✎ | form `area estimate` | "PLEASE CHECK AREA FOR LATEST AREA UPDATION"; Driage ratio, Recovery ratio, Conversion factor (crop_info — one value for every district: shown only in these boxes, applied to every row, 0 for merge dist code 1), Prepared by; one row per district **with harvested experiments**: CROPCODE, DISTRICT code, DISTRICT NAME, area, EXPT, merge dist code, merge district name (no ratio columns) — area, merge dist code and merge district name are white entry boxes, editable straight away (one click). The area is fetched from `CropWise_District_Area.csv` for CROPCODE + DISTRICT (codes read with their leading zeros restored: 311 → 0311, 5 → 05). Leaving a merge dist code fills the merge district name (still editable). The Excel sheet *Area* has the three ratios once in its header. NEXT = calculate |
+| Intermediate Table | report `INTERMEDIATE TABLE` | header (year, crop, STATE, driage ratio, season, sample, prepared by, recovery ratio); DISTRICT, +, DISTRICT (merged), EXPT, Average Yield, CCF, Average Yield (dry), AREA, Avy*Area, TOTAL; WEIGHTED AVERAGE YIELD = Σ Avy*Area / Σ AREA |
+| Variance | report `variance` | columns (1) District … (14) Σ(yik)²/ni with the column numbers, TOTAL= row |
+| % S.E. | report `%se` | CALCULATION OF (%) S.E.: Sb2, Sw2, Sb2−Sw2, Variance, Variance (dry), SE, % SE — formula, the formula with the values, result |
+| Compiled Data | report `BASIC DATA` | header + cf; YIELD, VARIANCE, AREA, PLANNED, ANALYSED, id (state+season+sample+crop+year) |
+
+Labels as in Access: a single selection (one sample, one crop code) is sample CENTRAL / STATE with its
+CROPNAME; anything else is COMBINED, sample `12`, crop `<CROP_CD>00`. Not yet built: cotton (CROP_NM contains
+COTTON) and Kerala whole-year crops — refused with a message (brief: "designed later").
+
+**Input** Master List (planned rows of the selection) + imported Sch20RC7 (receipt status `STAGIN`, `REJ`)
++ **validated** Sch20RC7 (values: `QTYP`→NETWEIGHT, `STYPE, IRR, FERTC, MANUR, PEST, CROPCON, AFFECT`) +
+crop_info ratios + district areas (typed; kept in `CropWise_District_Area.csv` per CROPCODE + DISTRICT).
+
+**Process** (Access names in brackets) — `calc.py` reproduces the Access chain exactly
+1. Harvested experiments `[central harvest → estimate1]` = validated schedules with `STAGIN = 1` (REJ is not
+   looked at, as in Access).
+2. Per district `[Query1, Copy Of Query2]`: n = experiments, Σy, Σy², **total village** = the O/S codes
+   `01`…`30` of the district that have 1 or 2 experiments; `[Query4, COL11NIJ2]` col11 = Σ_O/S (Σy)²/n,
+   nij² = Σ_O/S n² (y = NETWEIGHT g/plot). The O/S is taken within the district over every selected sample and
+   crop code (as Access).
+3. Area sheet `[area estimate]`: area, ratios and merging per district. **merge dist code** M on district D =
+   district M's village, n, Σy, Σy², col11, nij², area and cf are added to D (`[copy of merge, Copy of
+   finalestimatequery]`); district M itself carries merge dist code **1** — its row becomes 0, and entering 1
+   sets its conversion factor, driage ratio and recovery ratio to 0 (the form's AfterUpdate), so D's
+   cf = cf_D + 0. Checks before calculating (Access would silently give a wrong figure): every area and ratio
+   is a number; M is another district of the sheet, merged into one district only, and has code 1; every
+   code-1 district is merged into some district.
+4. `[finalquery]` per district: mi−1, ni−mi, i = round((n²−nij²)/(n(m−1)), 2), ai²/ni = round(A²/n),
+   green yield = round(Σy/n), dry yield = round(green · ccf) with ccf = driage · recovery · cf of the row,
+   avy·area = dry · A, col12 = round((Σy)²/n), check = 2.
+5. `[INTERMEDIATE TABLE]` **Yield** = round(Σ avy·area / ΣA) kg/ha; CCF = average of non-zero ccf.
+6. `[variance]` totals col.6 Σ(mi−1), col.7 Σ(ni−mi), col.9 ΣA, col.10 Σai²/ni, col.13 Σcol11, col.14 Σcol12;
+   col.11 = Σ round(ai²/ni · nij² / (n·i)) and col.12 = Σy² — both 0 when Σi = Σcheck (every village has 2
+   experiments).
+7. `[%se]` Sb2 = round((col13 − col14)/col6); Sw2 = round((col12 − col13)/col7) ("Not Applicable" when
+   col12 = 0); Variance = round(Sb2·col10/ΣA²) or round((Sw2·col10 + (Sb2−Sw2)·col11)/ΣA²);
+   **Variance (dry)** = round(Variance · CCF²); **SE** = round(√Variance(dry), 2); **% SE** = round(SE·100/Yield, 1).
+8. `[BASIC DATA]` "Compiled Data": Yield, Variance (dry), Area, Planned (Master List rows), Analysed (Σn), id
+   → row in `All_Est_Values.csv` (+ SE, % SE, Rejected, ratios). The id is the Estimate ID of 7.2:
+   State_Year_Season_Sample_CropCode(2-digit), sample 1 Central, 2 State, 3 both (`33_2025-26_1_1_03`).
+   The sample on every page is the one selected: Central, State or Combined (Access wrote COMBINED also for one
+   sample with two crop codes).
+
+Rounding = Access `Round` (half-to-even) = Python `round`; a division by zero or a missing area gives "blank"
+like Access Null. Verified on every estimate stored in `ESTIMATE.accdb`: the final table from the stored
+district figures and area sheets matches in 151 of 151 (merges and combined estimates included); the district
+figures from the experiments match in 86 of 101 single-sample estimates (the other 15 have experiment rows
+that were appended twice or edited in the accdb after the estimate).
+
+#### 7.2 Information Accompanying — `info.py`, `page_info.py`
+
+**UI** Season · Sample(s) · Crop (2-digit, with its CROP_NM and 4-digit codes) · **Submit**, then the form
+**exactly as its print `test-data/04_estimate/IA.pdf`** on one scrolling page — the same boxes, captions, colours
+and places (`info.layout()` → `core.cells.Form`, 52 equal columns × 32 rows, drawn by `FormSheet`): title;
+left YIELD ESTIMATE … FOR YEAR, STATE / CROP, SEASON / SAMPLE, PREPARED BY, DETAILS ON YIELD RATE KG/H with the
+5-year table; right DETAILS OF RECEIPT OF SCHEDULES and DISTRIBUTION OF GREEN 'YIELD RATE'; ANCILLARY
+INFORMATION; CROP CONDITION | REASONS FOR CROP DAMAGE/BELOW NORMAL; DUE DATE, DATE OF SUBMISSION,
+`ID[State_Year_Season_Sample_CropCode(2-digit)]` and its value; footer NSO (FOD), AGRICULTURAL STATISTICS WING
+(owner: "HQRS" → "WING", "FARIDABAD" removed). Nothing else that is not on the PDF. Font 10 pt (screen and sheet).
+The page opens with the default selection (it does not take the selection of 7.1).
+
+The green boxes are entry boxes, editable straight away and pre-filled:
+- YEAR, STATE, CROP, SEASON, SAMPLE (CENTRAL / STATE / POOLED) from the selection; PREPARED BY from this year's
+  saved row, else the 7.1 estimates of the crop;
+- previous-year counts (receipt, yield classes, ancillary, crop condition, reasons) from the previous year's
+  `All_Crops.csv` row (`IA_<count>`);
+- the 5-year table: Year = the 5 previous years, latest first (2024-25 … 2020-21 for 2025-26); ICS Yield (with
+  SE%) = `YIELD(PCT_SE)` of the same estimate in that year's `All_Crops.csv`, e.g. `1000(5.20)`; CES Yield (with
+  SE%) = `CES_yield(CES_%SE)` of the crop in that year, e.g. `987(2.93)`. Typing another year fetches its values;
+  `NA` (also `na`, `N.A.`) = data not available for that year — saved as `NA` (`CES_yield` / `CES_%SE`, or
+  `YIELD` / `PCT_SE`) and skipped by 7.3 / 7.4;
+- DUE DATE, DATE OF SUBMISSION from this year's row.
+
+Previous PLANNED, the percentages, cum. %, total and the ID follow as you type. *Save Information Accompanying*,
+then *T-test ⟶*. *T-test ⟶* is enabled straight away when this year's Information Accompanying of the crop and
+sample is already in `All_Crops.csv`; any change on screen disables it until Save (undoing the change enables it
+again).
+
+**Process** (the form's formulas; estimate = planned rows of the crop's codes and the samples, estimate1 =
+harvested rows used):
+- PLANNED = rows; ANALYSED = harvested − rejected (`Text52`); %OF ANALYSED = round(ANALYSED·100/PLANNED);
+  MISSED `STAGIN 2`; LOST `STAGIN 3`; REJECTED `REJ 1`; NOT RECEIVED = no schedule (`IsNull(INSPSTATE)`).
+- Yield classes from estimate1 NETWEIGHT: count(< 1001), count(< 5001) − the classes before, …, count(> 25000);
+  %age = round(class·100/ANALYSED, 2); cum. % = running sum of the %ages.
+- Ancillary (`= 1`): ACTUAL NO. from estimate1, TOTAL = harvested rows (`Text204`), PERCENTAGE =
+  round(n·100/TOTAL). Crop condition (`CROPCON 1-4`): PERCENTAGE = round(n·100/ANALYSED). Reasons (`AFFECT 1, 2,
+  3, 4, 9`).
+- Previous year: PLANNED = MISSED + LOST + REJECTED + NR + ANALYSED; percentages over the previous ANALYSED.
+- ID = state code _ year _ season code _ sample code (1, 2, 3 = pooled) _ 2-digit crop code (§8 E10).
+
+**Save** (`info.save`) → `All_Crops.csv` rows (sample: Central, State or Pooled):
+- this year: `ID`, `IA_<count>` of the current year, `PREPARED_BY, DUE_DATE, SUBMISSION_DATE`;
+- previous year: the previous-year counts when typed or changed (`SOURCE = entered in 7.2`);
+- each year of the 5-year table: a changed CES `1521(3.91)` → `CES_yield = 1521`, `CES_%SE = 3.91` on every row
+  of the crop in that year's `All_Crops.csv`; a changed ICS `yield(%SE)` → `YIELD, PCT_SE, VARIANCE, SE` of the
+  estimate's row of that year.
+
+The sheet *IA* — the complete form, merged cells, A4 landscape, **Fit Sheet on One Page** — is written into
+`<Crop_cd>_<Season Name>_<Crop_Nm>.xlsx` (`03_KHARIF_JOWAR.xlsx`), second after *Confidential* (an older
+*Information Accompanying* sheet is removed).
+
+#### 7.3 T-test — `ttest.py`, `ttest_sheets.py`, `page_ttest.py`
+
+**UI** Season · Crop (2-digit) · **Submit**. Tabs *T-test Central · T-test State · T-test Pooled*, each drawn
+exactly as its sheet of the T-test workbooks in `test-data/04_estimate/T-test and Confidential` (a `Form`, columns
+A–M with the sheets' widths, drawn by `FormSheet`, written to Excel with merged cells); *Confidential Sheet ⟶*.
+
+| Tab / sheet | single-fold | double-fold |
+|---|---|---|
+| T-test Central | `comb('c)` of `single-fold T-test/1 Central.xlsx` | `comb('c)` of `double-fold T-test/01 Central.xlsx` |
+| T-test State | `comb('S)` of `single-fold T-test/2 State.xlsx` | `comb('S)` of `double-fold T-test/02 State.xlsx` |
+| T-test Pooled | `pool(p)` of `single-fold T-test/2 State.xlsx` | `pool(p)` of `double-fold T-test/02 State.xlsx` |
+
+comb sheets: INTERMEDIATE TABLE "4"; State / Year / Crop, Season / Prepared by (pink boxes); Combined Sample
+(<sample>); the varieties (CROPNAME) with Yield Rate (Yᵢ), Variance (Vᵢ), Area (Aᵢ); *data for confidential
+sheet* CES YIELD, CES %SE, CES REF YEAR, PLANNED / ANALYSED <sample>; *FOR T TEST* Pre Yield / Pre Variance
+(State also pre yield / variance pooled); Combined Yield and Variance as fractions, SE = √Variance, % SE; T - test
+Current vs Previous and Current vs CES (`= √ (Y₁ - Y₂)/(V₁ + V₂) = ± t < 1.96 Insignificant`). Single-fold:
+Yield / Variance <sample> and the rows the single-fold sheets hide (title, varieties, area, combined yield /
+variance, S.E.) hidden too. pool sheet: Central / State Y and V, Pooled Yield and Variance, SE, % SE, T - test
+Current Pooled vs Previous Pooled, Pooled vs CES, Central vs State. Labels in English (the workbooks: राज्य, वर्ष,
+फसल, मौसम).
+**Input** `All_Est_Values.csv` (rows of the season and CROP_CD) + CES (`store.latest_ces`: this year's
+`All_Crops.csv`, else the latest of the 5 years before — the reference year; `NA` skipped) + the previous year's
+`All_Crops.csv` rows (Central / State / Pooled; a variance missing there = (Y · %SE/100)², for a yield typed in
+7.2 as `yield(%SE)`) + Prepared by of the 7.1 rows.
+**Process** (the sheets' formulas; ROUND = Excel, half away from zero), per sample:
+- **double-fold** when the crop has two 4-digit codes in the Master List and a single-code 7.1 estimate
+  exists for each: Y = ROUND((Y1·A1 + Y2·A2)/(A1+A2), 0), V = ROUND((A1²·V1 + A2²·V2)/(A1+A2)², 0) (n varieties
+  → n-fold, same formula, varieties two per row);
+- **single-fold** when the crop has one code (or one 7.1 estimate covers all codes): Y, V as estimated;
+- **pooled** (Central c and State s both present): Y = ROUND((Yc·Vs + Ys·Vc)/(Vc+Vs), 0), V = ROUND(Vc·Vs/(Vc+Vs), 0);
+- S.E. = ROUND(√V, 2), % S.E. = ROUND(S.E.·100/Y, 2);
+- t = ABS(ROUND((Y₁−Y₂)/√(V₁+V₂), 2)), *Significant* when t > 1.96 — current vs previous year, current vs CES
+  (V_CES = (CES yield · CES %SE/100)², shown rounded) and, for Pooled, Central vs State. Missing inputs → "N.A.".
+**Output** each tab as its own sheet (one page, A4 landscape) in `<Crop_cd>_<Season Name>_<Crop_Nm>.xlsx`,
+after *IA* in the order *T-test Pooled, T-test Central, T-test State*; the estimate
+columns of the rows Central, State, Pooled in `All_Crops.csv` (`ID, YIELD, PCT_SE, VARIANCE, SE, AREA, PLANNED,
+ANALYSED, FOLD, T_PREV, SIG_PREV, T_CES, SIG_CES (, T_CS, SIG_CS)`; the 7.2 columns of those rows are kept).
+
+#### 7.4 Confidential Sheet — `confidential.py`, `page_confidential.py`
+
+**UI** Season · Crop (2-digit) · **Generate Confidential Sheet** (enabled only when 7.3 has saved estimates
+(YIELD) in `All_Crops.csv` for the crop) · *Open estimates folder*, then the sheet **exactly as conf('P) of
+`double-fold T-test/02 State.xlsx`** (`confidential.layout` → `Form` at the sheet's own cell addresses: column A
+the margin, rows 1–2 empty, the form in B3:W29; the sheet's column widths and row heights (default 24 pt), font
+**Mangal 11** (agency names 16), top-aligned, no wrapping, medium rules (thin under D8), number formats; drawn
+by `FormSheet`; Hindi captions as the sheet, values in English): राष्ट्रीय सांख्यिकी
+कार्यालय (क्षे.सं.प्र.) · गोपनीय · कृषि सांख्यिकी मुख्यालय, फरीदाबाद · scheme line · राज्य / वर्ष / मौसम / फसल · the
+heading block (एजेंसी, चालू वर्ष / पिछला वर्ष / GCES year, प्रतिशत अंतर (2) − (3) / (3) x 100 and (2) − (4) / (4) x 100,
+नियोजित, विश्लेषित, प्रत्युत्तर) · column numbers (1)–(9) · rows केन्द्रीय, राज्य, एकीकृत · notes · remark lines (2) and
+(3) with an **editable box** after each · टी-14011 / <state> / प्राक्क. / <crop> / <year> / कृ.सां. · दिनांक ·
+V27 **निदेशक / उप निदेशक** (owner; the original has निदेशक) · प्रतिलिपि सूचनार्थ. *Save Confidential Sheet* writes the
+typed remarks; after that **Save Estimate PDF** is enabled (a remark changed afterwards disables it until saved
+again). It saves every sheet of `<Crop_cd>_<Season Name>_<Crop_Nm>.xlsx`, first to last, into
+**`<Crop_cd>_<Season Name>_<Crop_Nm>.pdf`** in the same folder — each sheet with its own print set-up (Excel's
+"Save as PDF", `core/office.excel_to_pdf`: Excel driven through PowerShell COM, no extra Python package; needs
+Microsoft Excel; written to a temp file and moved into place).
+**Process** (the sheet's formulas), per agency: (2) D = 7.3 yield, F = its % S.E.; (3) H = previous-year
+yield, J = ROUND(√V_prev·100/Y_prev, 1) for केन्द्रीय and ROUND(…, 2) for राज्य and एकीकृत (as J14 / J16 / J18);
+(4) L, N = CES yield and % S.E. (this year or the latest of the 5 years before; L10 its year);
+(5) Q = (D − H)·100/H, R = * when 7.3 Current vs Previous is significant; (6) S = (D − L)·100/L, T = * for
+Current vs CES; (7) U, (8) V planned / analysed (एकीकृत: U14 + U16, V14 + V16); (9) W = V·100/U. Displayed with
+the sheet's formats (0.00 for % S.E. and differences, 0.0 for response).
+**Input** `All_Crops.csv` of this and the previous year (a previous variance missing = (Y·%SE/100)²); CES as 7.3.
+**Output** sheet *Confidential* — **first sheet** of `<Crop_cd>_<Season Name>_<Crop_Nm>.xlsx` with the print
+set-up of conf('P): A4 landscape, scale 90 %, margins 0 (header / footer 0.51"), centred horizontally and
+vertically, print area B3:W29, Page Break Preview at 85 % (an older *Confidential Sheet* is removed); the remarks in `All_Crops.csv` (`CONF_REASONS`, `CONF_REMARKS` on every estimate row of the crop) and
+shown again next time.
 
 ### Module 8 — Aggregation  `m08_aggregation/`  *(specification incomplete)*
 
@@ -497,7 +728,7 @@ area weights. **Needed**: purpose, inputs, outputs.
 
 ### Module 9 — reserved
 
-The workspace lists "modules 2 to 9", but Module 9 is not defined. Modules 7, 8 and 9 are registered
+The workspace lists "modules 2 to 9", but Module 9 is not defined. Modules 8 and 9 are registered
 with `placeholder_page.py` so the left pane matches the brief; the owner will provide their details.
 
 ---
@@ -548,7 +779,22 @@ design; **items marked ❓ need the owner's confirmation**.
 | F18 | `crop_info.csv` covers only Tamil Nadu (seasons 1, 4); Puducherry and other states have no rows. | Missing crop → blank `CROP_NM` + warning; `above_max` skipped. |
 | F10 | M3 says "keep UID from left and all columns from right" but M3/M4 need ML columns (`RONAME`, `SELORDER`…). | Keep all ML columns + RC7 columns. |
 | F11 | M6 asks to "add rows" to `validated/`. | Rebuilt per run so a schedule that later fails does not stay "validated". |
-| F12 ❓ | Module 7 incomplete, Module 8 text copied from Module 6, Module 9 undefined. | Placeholders + proposals in §6. |
+| F12 ❓ | Module 8 text copied from Module 6, Module 9 undefined (Module 7 specified 2026-11-29). | Placeholders + proposals in §6. |
+| E1 | Access counts a village only when its O/S (`01`–`30`) has 1 or 2 experiments and takes the O/S within the district, so in a combined selection O/S 01 of different samples / crop codes is one village. | **Exactly as Access** (owner: "calculations exactly same", 2026-11-29); the earlier key (sample + crop code + O/S) is dropped. In a combined C+S selection, villages with 3–4 experiments are therefore not counted, as in Access. |
+| E2 | The estimate chain's `central harvest` keeps rejected schedules (only the unused `central + state harvest` drops them). | **As Access**: harvested = validated and `STAGIN 1`; REJ is only counted (Rejected). |
+| E3 | Brief: 7.1/7.2 input is the validated Sch20RC7, but missed / lost / rejected schedules never pass validation. | Receipt status (planned, missed, lost, rejected, NR) from the imported Sch20RC7; experiment values only from the validated one; harvested-but-not-validated schedules are reported and left out. |
+| E4 | Access adds the cf of a merged district to its target (`cf = cf₁ + cf₂`); the form zeroes the ratios of a district given merge dist code 1. | **As Access**: per-district ratios on the area sheet (pre-filled from crop_info), code 1 zeroes them, cf summed. A merge whose source does not carry code 1 (double counting in Access) is refused. |
+| E5 | The Access area sheet lists only districts with harvested experiments. | **As Access**; districts of the selection without an analysed experiment are named in a warning. |
+| E6 | Brief names both `All_Crops.csv` and `All_Est_Values.csv` for the 7.1 results. | `All_Est_Values.csv` = 7.1 results per crop-code selection (input of 7.3); `All_Crops.csv` = **one row per crop estimate** (crop + Central / State / Pooled) written by 7.2 – 7.4, replacing `<Crop_Nm>.csv` (owner, 2026-11-29). |
+| E9 | 7.2: previous-year estimates and CES had their own box (not on IA.pdf). | Box removed (owner: "remove any table not visible in the pdf"). CES = the 5-year table's CES column (saved as `CES_yield`, `CES_%SE` of that year); 7.3 / 7.4 use this year's CES or the latest of the 5 years before. A changed ICS `yield(%SE)` is saved to that year's row (variance = (Y·%SE/100)²) so the T-test has a previous year from the first year of use. |
+| E11 | The 7.1 sheets of all runs of a crop share the crop workbook (owner, 2026-11-29: `<Crop_cd>_<Season_Nm>_<Crop_Nm>.xlsx`, names ending `C_<Crop_Code>`). | `<page> <C\|S\|Comb>_<crop code>`; several codes estimated together → `<CROP_CD>00` (as the Access area sheet), so names stay within 31 characters. Two different part-selections of a crop with 3+ codes would share `…00`. |
+| E14 | conf('P) rounds the previous-year % S.E. to 1 decimal for Central (J14) and 2 for State / Pooled (J16, J18). | **As the sheet** (owner: "use same formula"); supersedes E8. |
+| E15 | Owner asked for both the Confidential sheet and the IA sheet "before all other sheets". | Order *Confidential, IA, T-test Pooled, T-test Central, T-test State*, then 7.1 sheets. |
+| E12 | CSV has no cell types; Excel drops leading zeros of codes when it opens `CropWise_District_Area.csv`. | Code columns written as `="0311"` (Excel text formula); the app reads both `="0311"` and `0311`. |
+| E13 | T-test sheets in Excel use ROUND (half away from zero); Access-based 7.1 uses half-to-even. | 7.3 uses Excel rounding (`ttest.xround`), 7.1 keeps Access rounding. |
+| E10 | ID box of 7.2: owner's label `ID[State_Year_Season_Sample_CropCode(2-digit)]`. | Codes joined by `_`: state code, year, season code, sample code (1 Central, 2 State, 3 Pooled), 2-digit crop code — `33_2025-26_1_3_03`; on screen it follows the YEAR / STATE / SEASON / SAMPLE / CROP boxes (names typed there are turned into codes). |
+| E7 ❓ | Which areas / units? Access stored district areas typed per selection (hectare or '00 ha). | Typed on the Area Sheet, kept in `CropWise_District_Area.csv` per CROPCODE + DISTRICT (owner, 2026-11-29); only the ratio matters for the yield, absolute units for the T-test area weights. |
+| E8 | Conf sheet rounds the previous-year % S.E. to 1 decimal for Central and 2 for State/Pooled. | ~~2 decimals for all~~ — replaced by E14 (as the sheet). |
 | F13 ❓ | Which 24 states fill the 4×6 grid? 22 state folders exist in the test data. | Configured by `HOME_ORDER` in `state_info.csv` (auto-filled in import order; editable). |
 | F19 | Bilingual headers (`STATE /राज्य संकेतांक`) in Punjab and Haryana Kharif files. | Header = text before `/`. |
 | F20 | One Karnataka Kharif row has `STATE = e` / EXPTID `2e030205121`. | Non-numeric UID parts → row rejected with ERROR. |
@@ -571,11 +817,14 @@ design; **items marked ❓ need the owner's confirmation**.
 | M4 Generate NR (season filter) | ✅ | ✅ | ✅ |
 | M5 View / Edit / Export | ✅ | ✅ | ✅ |
 | M6 Validate Schedules | ✅ | ✅ | ✅ |
-| M7 Estimate Preparation | 🟡 awaiting spec | placeholder page | — |
+| M7 Crop Estimates — 7.1 Prepare Estimate | ✅ | ✅ | ✅ + Access final tables 151/151, district figures 86/101 |
+| M7 — 7.2 Information Accompanying · 7.3 T-test · 7.4 Confidential Sheet | ✅ | ✅ | ✅ (T-test sheets = workbook numbers and layout, single- and double-fold; 7.2 form and sheet laid out as IA.pdf; conf('P) formulas and layout; one workbook per crop; All_Crops.csv round trip) |
+| M7 — cotton crops, Kerala whole-year crops | ⏸ later (brief) | refused with a message | — |
 | M8 Aggregation | 🟡 awaiting spec | placeholder page | — |
 | M9 | ⬜ awaiting spec | placeholder page | — |
 
-**Next**: Modules 7–9 when the owner provides their details; Excel schedule import.
+**Next**: Modules 8–9 when the owner provides their details; Module 7 for cotton and Kerala whole-year
+crops; Excel schedule import.
 
 ---
 

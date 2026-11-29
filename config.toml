@@ -17,6 +17,7 @@ control_register   = "a03_Control_Register"
 nr                 = "a04_NR"
 schedule_print     = "a05_Schedule_print"
 validation         = "a06_validation"
+estimates          = "a07_Estimates"
 run_reports        = "z99_logs"
 
 [files]
@@ -31,6 +32,11 @@ nr_season_dir      = "Season_{season}"              # NR of one season: <date>/S
 validated_dir      = "validated"
 validation_failed  = "validation_failed.csv"
 ignored_errors     = "ignored_errors.csv"           # errors the user chose to ignore (Module 6)
+all_est_values     = "All_Est_Values.csv"           # 7.1 result rows; input of 7.3
+district_area      = "CropWise_District_Area.csv"   # 7.1 area of CROPCODE + DISTRICT, reused next time
+crop_workbook      = "{crop_cd}_{season_name}_{crop_nm}.xlsx"   # 7.1-7.4: Confidential, IA, T-test, 7.1 sheets
+crop_pdf           = "{crop_cd}_{season_name}_{crop_nm}.pdf"    # 7.4: every sheet of the crop workbook
+all_crops          = "All_Crops.csv"                # 7.2-7.4: one row per crop estimate (crop + sample) of the season
 edit_log           = "edit_log.csv"
 schedule_docx      = "{uid}.docx"
 schedule_template  = "as20.docx"

@@ -36,6 +36,10 @@ class CropInfo:
     def has(self, key: CropKey) -> bool:
         return key in self.rows
 
+    def value(self, key: CropKey, column: str) -> str:
+        """Any crop_info column of one crop ('' when the crop or the column is missing)."""
+        return clean(self.rows.get(key, {}).get(column.upper(), ""))
+
     def crop_cd_messages(self) -> list[str]:
         """crop_info rows whose CROP_CD is not the first 2 digits of CROPCODE (README F15)."""
         out = []
@@ -186,6 +190,48 @@ def add_missing_crops(found: pd.DataFrame) -> InfoUpdate:
         new.append({"STATE": key[0], "SEASON": key[1], "CROPCODE": key[2], "CROPNAME": name,
                     "CROP_CD": crop_cd(key[2]), "CROP_NM": default_crop_nm(name), "MAX_WEIGHT": ""})
     return _merge_info(paths.crop_info_file(), CROP_INFO_COLUMNS, _crop_key_of, new)
+
+
+RATIO_COLUMNS = ["DRIAGE_RATIO", "RECOVERY_RATIO", "CONVERSION_FACTOR"]    # used by Module 7.1
+
+
+def set_crop_values(updates: dict[CropKey, dict[str, str]], base: dict[CropKey, dict] | None = None) -> int:
+    """Write column values (e.g. RATIO_COLUMNS) into crop_info.csv for the given crops.
+
+    The owner's other columns and rows stay as they are; a missing column is added at the end. A crop not in
+    the file is appended using `base[key]` (CROPNAME, CROP_CD, CROP_NM). Returns the number of cells changed.
+    """
+    f = paths.crop_info_file()
+    df = read_csv_str(f) if f.exists() else pd.DataFrame(columns=CROP_INFO_COLUMNS + RATIO_COLUMNS)
+    upper = {c.strip().upper(): c for c in df.columns}
+    for col in {c for vals in updates.values() for c in vals}:
+        if col.upper() not in upper:
+            df[col] = ""
+            upper[col.upper()] = col
+    keys = [crop_key(r.get(upper.get("STATE", ""), ""), r.get(upper.get("SEASON", ""), ""),
+                     r.get(upper.get("CROPCODE", ""), "")) for r in df.to_dict("records")]
+    changed = 0
+    for key, vals in updates.items():
+        rows = [i for i, k in enumerate(keys) if k == key]
+        if not rows:
+            b = (base or {}).get(key, {})
+            new = {c: "" for c in df.columns}
+            new.update({upper["STATE"]: key[0], upper["SEASON"]: key[1], upper["CROPCODE"]: key[2]})
+            for col in ("CROPNAME", "CROP_CD", "CROP_NM"):
+                if col in upper:
+                    new[upper[col]] = clean(b.get(col, crop_cd(key[2]) if col == "CROP_CD" else ""))
+            df = pd.concat([df, pd.DataFrame([new])], ignore_index=True)
+            keys.append(key)
+            rows = [len(df) - 1]
+        for i in rows[:1]:                                   # a duplicated key: only its first row
+            for col, v in vals.items():
+                c = upper[col.upper()]
+                if clean(df.at[i, c]) != clean(v):
+                    df.at[i, c] = clean(v)
+                    changed += 1
+    if changed:
+        write_csv_atomic(df.fillna(""), f)
+    return changed
 
 
 # ---------------------------------------------------------------- states
