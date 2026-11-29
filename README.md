@@ -845,6 +845,18 @@ paths (git-ignored) — after moving the folder or on a new PC recreate them wit
 powershell -ExecutionPolicy Bypass -File tools\create_shortcut.ps1     # add -NoDesktop for the project folder only
 ```
 
+**Claude Code sessions in the repository** (to resume a development session on another computer): Claude Code
+reads sessions only from `<user>\.claude\projects\<project path>\`. The project hook in `.claude/settings.json`
+(*Stop*: after every reply) copies the current session into `.claude-sessions\<session id>.jsonl.gz`
+(`tools/claude_sessions.py save`, gzip, only when changed). On another computer, after `git pull`:
+
+```powershell
+python tools\claude_sessions.py restore     # puts the saved sessions where Claude Code looks
+claude --resume <session id>                # python tools\claude_sessions.py list shows the ids
+```
+
+A session file is the full conversation (including account details); the repository is public on GitHub.
+
 ```powershell
 pytest                               # 24 tests, ~2 s
 ```

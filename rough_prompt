@@ -1,4 +1,6 @@
+python tools\claude_sessions.py restore
 claude --resume 1a7846d8-4ed4-4eef-910d-61df8de93a53
+
 
 
 create a prompt for claude code to design and develop "Krishi-Soft" application module-wise using python. It has many modules. build the design prompt. design should be based on modular coding for optimum usage.

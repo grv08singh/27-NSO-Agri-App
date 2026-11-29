@@ -653,3 +653,24 @@ the workbook's sheets in order (Confidential, IA, T-test Pooled / Central / Stat
 **Files**: `krishi_soft/core/office.py` (new), `krishi_soft/core/paths.py`, `config.toml`,
 `krishi_soft/modules/m07_estimates/{confidential,page_confidential}.py`, `tests/test_m07_estimates.py`,
 `README.md` (stack, layout, config, Module 7 files, 7.4).
+
+## 2026-11-29 — Claude Code sessions kept in the repository
+
+**Asked** (owner): refer the Claude Code session from the project folder, so it can be resumed on other computers
+after `git pull`.
+
+**Decision**: Claude Code only reads sessions from `<user>/.claude/projects/<encoded project path>/` — it cannot be
+pointed at the project folder (moving the whole config with `CLAUDE_CONFIG_DIR` would also move login
+credentials into the repository). So: a project *Stop* hook saves the session into the repository after every
+reply, and a restore command copies the saved sessions back into Claude Code's folder on another computer.
+Stored gzip-compressed (this session: 36.6 MB → 17.8 MB) to stay under GitHub's 50 / 100 MB file limits.
+
+**Done**: `tools/claude_sessions.py` (`save` from the hook's stdin `transcript_path`, `save-all`, `restore`,
+`list`; standard library; atomic writes; the Claude folder name = project path with every non-letter/digit as
+`-`, so it also works when the repository is cloned to another path); `.claude/settings.json` Stop hook
+`python "$CLAUDE_PROJECT_DIR/tools/claude_sessions.py" save`; README §10.
+
+**Verification**: hook command piped a Stop payload → `.claude-sessions/1a7846d8-….jsonl.gz` (17.8 MB),
+decompressed content identical to the live transcript; `restore` into a temporary `CLAUDE_CONFIG_DIR` recreated
+the 36.6 MB `.jsonl` in `projects/D--05-GIT-27-NSO-Agri-App/`; a second restore skips up-to-date files.
+Not committed: the repository is public and a session holds the whole conversation — owner to decide.
