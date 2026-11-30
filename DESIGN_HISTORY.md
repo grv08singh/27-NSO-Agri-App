@@ -719,3 +719,31 @@ and print area, All_Est_Values / All_Crops rows, previous-year values saved and 
 Sandbox in the app (TN 2025-26 KHARIF): tick rules and Submit gating; Submit → 7 tabs drawn like the reference
 sheets; conversion factor typed on Prev_year_details → NEXT → lint 5781 kg/ha, ratio method, % S.E. 5.22;
 Excel exports the 7 sheets in order (10 pages).
+
+## 2026-11-30 — Double-click start on any PC and in any folder (launcher)
+
+**Asked** (owner): the app must run whatever its folder and computer; on another PC or path it installs Python if
+missing, creates the environment, installs the packages and starts — just by double-clicking, no manual work.
+
+**Found**: the old shortcut held absolute paths to `.venv\Scripts\pythonw.exe`; a `.venv` does not survive a
+move or copy (its pyvenv.cfg points at the base Python of the PC that made it); on this new PC the `.venv` had
+no packages. Testing showed two more traps: a Python found on PATH can itself be another project's venv, and in a
+deep folder pip fails on lxml's longest file (Windows' 260-character limit, off by default, admin to change);
+deleting such a venv with PowerShell's Remove-Item fails the same way.
+
+**Done**: `Krishi-Soft.cmd` (project root, double-click) → `tools/launch.ps1`: finds a real Python ≥ 3.11 with a
+working tkinter (venvs skipped: `sys.prefix == sys.base_prefix`), else downloads Python 3.13.9 from python.org
+and installs it per user, quietly (no admin, no PATH change); keeps the environment in
+`%LOCALAPPDATA%\KrishiSoft\env-<SHA-256 id of the project folder>` (short path, outside the project); re-creates
+it when missing / broken / for another folder or PC / requirements changed (marker `krishi_setup.txt`); the old
+one is renamed first, then removed with `rd \?\…` (long paths); installs requirements.txt and checks the
+libraries load; refreshes `Krishi-Soft.lnk`; starts `pythonw app.py`. Errors: message, `logs\launcher.log`,
+"Press Enter". `tools/create_shortcut.ps1` now points shortcuts at `Krishi-Soft.cmd`. `.venv.old` git-ignored.
+README §10.
+
+**Verification**: copy of the project in a folder with spaces and parentheses → set-up 43 s, app window opens,
+next start ~1 s; folder renamed → environment rebuilt; half-deleted environment → recovered; deep path → lxml
+failed with an in-project `.venv` → fixed by the external environment (35 s), 37/39 tests pass there (the 2
+others need test-data, not copied); python.org installer links (amd64, arm64) answer HTTP 200; the real project
+folder: one double-click (37 s) → Krishi-Soft running. Not tested: the Python download/install branch itself
+(this PC has Python) — the link and the installer options are the documented python.org ones.

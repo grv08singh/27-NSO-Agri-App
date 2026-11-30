@@ -891,6 +891,7 @@ design; **items marked ❓ need the owner's confirmation**.
 | M7 — 7.2 Information Accompanying · 7.3 T-test · 7.4 Confidential Sheet | ✅ | ✅ | ✅ (T-test sheets = workbook numbers and layout, single- and double-fold; 7.2 form and sheet laid out as IA.pdf; conf('P) formulas and layout; one workbook per crop; All_Crops.csv round trip) |
 | M7 — cotton (all of Module 7 from 7.1, 2- / 4-picking) | ✅ | ✅ | ✅ (every statistic of the reference workbook's sheet Cotton and the counts of info(p); flow test with files) |
 | M7 — Kerala whole-year crops | ⏸ later (brief) | refused with a message | — |
+| Launcher — double-click start on any PC / folder (`Krishi-Soft.cmd`, `tools/launch.ps1`) | ✅ | ✅ | ✅ tested in a moved folder with spaces / parentheses, a half-deleted environment, a deep path, the real folder |
 | M8 Aggregation | 🟡 awaiting spec | placeholder page | — |
 | M9 | ⬜ awaiting spec | placeholder page | — |
 
@@ -907,14 +908,26 @@ pip install -r requirements.txt      # pandas openpyxl pyodbc lxml pytest  (tkin
 python app.py                        # folders/files from config.toml
 ```
 
-**Double-click start**: use the **Krishi-Soft** shortcut (Desktop or project folder). It runs
-`.venv\Scripts\pythonw.exe app.py` (no console window) with the leaf icon `resources\krishi_soft.ico`;
-a start-up error appears in a message box and in `logs\krishi_soft.log`. Shortcuts hold absolute
-paths (git-ignored) — after moving the folder or on a new PC recreate them with:
+**Double-click start — any folder, any Windows PC**: double-click **`Krishi-Soft.cmd`** in the project folder
+(or the `Krishi-Soft.lnk` shortcut with the leaf icon next to it). Nothing else is needed: the launcher
+`tools/launch.ps1` (Windows PowerShell, part of every Windows) checks, and only when something is missing does:
 
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\create_shortcut.ps1     # add -NoDesktop for the project folder only
-```
+1. **Python** — uses an installed Python 3.11+ with tkinter (py launcher, PATH, `%LOCALAPPDATA%\Programs\Python`,
+   `Program Files`; virtual environments are skipped); none → downloads Python 3.13.9 from python.org and installs
+   it **for this Windows user only** (no administrator rights, nothing added to PATH, internet needed once);
+2. **environment** — a venv in `%LOCALAPPDATA%\KrishiSoft\env-<id of the project folder>`, **outside** the project
+   folder: a short path (package files never pass Windows' 260-character limit, however deep the folder is) and
+   never copied with the project. Re-created when missing, broken, made for another folder or PC, or when
+   `requirements.txt` changed (`krishi_setup.txt` in it records folder, PC and the requirements' SHA-256);
+3. **packages** — `pip install -r requirements.txt` (internet needed);
+4. **shortcut** — `Krishi-Soft.lnk` in the project folder refreshed (icon, runs `Krishi-Soft.cmd` minimised);
+
+then starts `pythonw app.py` (no console window; the console shows only during set-up, ~40 s; later starts
+~1 s). Set-up output goes to `logs\launcher.log`; a start-up error of the app appears in a message box and in
+`logs\krishi_soft.log`. A **Desktop** shortcut: `powershell -ExecutionPolicy Bypass -File tools\create_shortcut.ps1`
+(it also runs `Krishi-Soft.cmd`, so it keeps working after a move). Not installed by the launcher: the
+*Microsoft Access Database Engine* (ODBC driver for importing `.mdb` schedules, Module 2 — needs administrator
+rights; most PCs with MS Office have it) and Microsoft Excel (only for *Save Estimate PDF*).
 
 **Claude Code sessions in the repository** (to resume a development session on another computer): Claude Code
 reads sessions only from `<user>\.claude\projects\<project path>\`. The project hook in `.claude/settings.json`
@@ -929,7 +942,7 @@ claude --resume <session id>                # python tools\claude_sessions.py li
 A session file is the full conversation (including account details); the repository is public on GitHub.
 
 ```powershell
-pytest                               # 24 tests, ~2 s
+pytest                               # 39 tests, ~15 s
 ```
 
 Workflow: put Master List workbooks in `Import_MasterList/` → Home → *Import Master List* →
