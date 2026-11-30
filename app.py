@@ -17,8 +17,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 def _sharp_on_high_dpi() -> None:
     """Without this, Windows scales the window as a bitmap and text looks blurry."""
     try:
-        import ctypes
-        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        from krishi_soft.ui.scaling import dpi_aware
+        dpi_aware()
     except Exception:
         pass
 
@@ -47,7 +47,8 @@ def main() -> None:
         from krishi_soft.core.log import get_logger
         from krishi_soft.ui.main_window import MainWindow
         get_logger().info("Krishi-Soft started")
-        app = MainWindow()
+        scale = os.environ.get("KRISHI_SCALE")             # optional: force the UI scale (e.g. 0.8)
+        app = MainWindow(float(scale) if scale else None)
     except Exception as e:
         _fatal(e)
         return

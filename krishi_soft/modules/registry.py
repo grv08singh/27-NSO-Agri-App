@@ -17,6 +17,7 @@ from krishi_soft.modules.m07_estimates.page_confidential import ConfidentialPage
 from krishi_soft.modules.m07_estimates.page_info import InformationPage
 from krishi_soft.modules.m07_estimates.page_prepare import PreparePage
 from krishi_soft.modules.m07_estimates.page_ttest import TTestPage
+from krishi_soft.modules.m08_rc7.page import RC7Page
 from krishi_soft.modules.placeholder_page import placeholder
 
 
@@ -39,7 +40,7 @@ MODULES = [
     ModuleSpec("7.2", "Information Accompanying", InformationPage, parent="7"),
     ModuleSpec("7.3", "T-test", TTestPage, parent="7"),
     ModuleSpec("7.4", "Confidential Sheet", ConfidentialPage, parent="7"),
-    ModuleSpec("8", "Aggregation", placeholder("Aggregation", 8)),
+    ModuleSpec("8", "RC7 Preparation", RC7Page),
     ModuleSpec("9", "Module 9", placeholder("Module 9", 9)),
 ]
 

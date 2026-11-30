@@ -1,7 +1,8 @@
 """Reading Master List workbooks: find the header row of each sheet and normalise column names."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
@@ -23,6 +24,7 @@ class Sheet:
     name: str
     data: pd.DataFrame          # normalised columns, all strings
     first_row: int              # Excel row number of data[0]
+    columns: set[str] = field(default_factory=set)      # normalised header names the sheet has
 
 
 def normalize_header(cells: list) -> list[str]:
@@ -57,7 +59,35 @@ def _to_sheet(file: Path, name: str, raw: pd.DataFrame) -> Sheet | None:
     first_row = h + 2                       # header is Excel row h+1
     data.index = range(first_row, first_row + len(data))
     data = data[(data != "").any(axis=1)]
-    return Sheet(file, name, data, first_row)
+    return Sheet(file, name, data, first_row, {c for c in cols if not c.startswith("_BLANK")})
+
+
+def _as_seen(cell) -> str:
+    """A cell as Excel shows it: the number 5 with format '00' -> '05' (codes keep their zeros)."""
+    v = cell.value
+    if v is None:
+        return ""
+    if isinstance(v, bool):
+        return str(v)
+    if isinstance(v, (int, float)):
+        if isinstance(v, float) and not v.is_integer():
+            return repr(v)
+        fmt = (cell.number_format or "").strip()
+        return str(int(v)).zfill(len(fmt)) if fmt and set(fmt) == {"0"} else str(int(v))
+    if isinstance(v, datetime):
+        return v.strftime("%Y-%m-%d")
+    return str(v)
+
+
+def _xlsx_raws(file: Path) -> dict[str, pd.DataFrame]:
+    """Every sheet of an .xlsx / .xlsm as strings shown by Excel (number formats applied)."""
+    from openpyxl import load_workbook
+    wb = load_workbook(file, read_only=False, data_only=True)
+    try:
+        return {ws.title: pd.DataFrame([[_as_seen(c) for c in row] for row in ws.iter_rows()])
+                for ws in wb.worksheets}
+    finally:
+        wb.close()
 
 
 def read_sheets(file: Path) -> tuple[list[Sheet], list[str]]:
@@ -65,6 +95,8 @@ def read_sheets(file: Path) -> tuple[list[Sheet], list[str]]:
     if file.suffix.lower() == ".csv":
         raws = {file.stem: pd.read_csv(file, header=None, dtype=str, keep_default_na=False,
                                        encoding_errors="replace")}
+    elif file.suffix.lower() in (".xlsx", ".xlsm"):
+        raws = _xlsx_raws(file)
     else:
         raws = pd.read_excel(file, sheet_name=None, header=None, dtype=str)
     sheets, skipped = [], []

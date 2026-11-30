@@ -122,15 +122,17 @@ class ScrollFrame(ttk.Frame):
         self.inner.bind("<Configure>", lambda _e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
         self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfigure(
             self._win, width=max(e.width, self.inner.winfo_reqwidth())))
-        self.bind_all_wheel()
-
-    def bind_all_wheel(self) -> None:
-        self.bind("<Enter>", lambda _e: self.bind_all("<MouseWheel>", self._wheel))
-        self.bind("<Leave>", lambda _e: self.unbind_all("<MouseWheel>"))
-
-    def _wheel(self, e) -> None:
-        if self.inner.winfo_reqheight() > self.canvas.winfo_height():
-            self.canvas.yview_scroll(-1 if e.delta > 0 else 1, "units")
+    def wheel_scroll(self, units: int, sideways: bool) -> bool:
+        """Mouse wheel over the sheet (ui/scroll.install_wheel); Shift + wheel scrolls sideways."""
+        if sideways:
+            if self.inner.winfo_reqwidth() <= self.canvas.winfo_width():
+                return False
+            self.canvas.xview_scroll(units, "units")
+            return True
+        if self.inner.winfo_reqheight() <= self.canvas.winfo_height():
+            return False
+        self.canvas.yview_scroll(units, "units")
+        return True
 
     def top(self) -> None:
         self.canvas.yview_moveto(0)

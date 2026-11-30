@@ -10,13 +10,15 @@ from krishi_soft.modules.m07_estimates.page_common import GROUP, Picker, get_ctx
 from krishi_soft.ui.components import open_folder, show_error, tile_button
 from krishi_soft.ui.page_base import ModulePage
 from krishi_soft.ui.form_grid import FormSheet, ScrollFrame
+from krishi_soft.ui.scaling import px
 
 TABS = ["Central", "State", "Pooled"]
 
 
 class TTestPage(ModulePage):
     title = "Module 7.3 — T-test"
-    subtitle = ("Combines the 7.1 estimates of the crop's varieties (single- or double-fold), pools Central and State, "
+    subtitle = ("Not for Cotton (cotton runs as a whole from 7.1).  "
+                "Combines the 7.1 estimates of the crop's varieties (single- or double-fold), pools Central and State, "
                 "and tests current vs previous year, vs CES and Central vs State (|t| > 1.96 = significant).")
 
     def __init__(self, master, app):
@@ -33,8 +35,8 @@ class TTestPage(ModulePage):
                                    command=lambda: open_folder(paths.estimates_dir(self.state, self.year,
                                                                                    self.picker.season()[1])))
         self.open_btn.pack(anchor="w", pady=(10, 0))
-        self.status = ttk.Label(top, style="Sub.TLabel", justify="left", wraplength=560)
-        self.status.pack(side="left", fill="both", padx=(16, 0))
+        self.status = ttk.Label(self, style="Sub.TLabel", justify="left", wraplength=px(1100))
+        self.status.pack(anchor="w", fill="x", pady=(8, 0))             # below the selection panel
 
         self.book = ttk.Notebook(self)
         self.book.pack(fill="both", expand=True, pady=(12, 0))

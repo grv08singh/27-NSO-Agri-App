@@ -1,5 +1,7 @@
-"""Module 6 page: tile 'Validate Schedules' + result banner + failed-schedule list, from which errors can be
-ignored (one, several or all rows) so those schedules are added to the validated CSVs."""
+"""Module 6 page: Season (one), Sample (one), Crop(s) (one or more; Select All / Clear All) — ui/selection_panel,
+first season and sample selected on arrival — + tile 'Validate Schedules' + result
+banner + failed-schedule list, from which errors can be ignored (one, several or all rows) so those schedules are
+added to the validated CSVs. Only the selected schedules are validated; the others keep their result."""
 from __future__ import annotations
 
 from tkinter import messagebox, ttk
@@ -9,24 +11,37 @@ from krishi_soft.modules.m06_validation import service
 from krishi_soft.ui.components import open_folder, show_error, tile_button
 from krishi_soft.ui.page_base import ModulePage
 from krishi_soft.ui.table import DataFrameTable
+from krishi_soft.ui.selection_panel import MANY, ONE, SelectionPanel
+from krishi_soft.ui.scaling import px
+
+SAMPLE_NAMES = {"1": "Central", "2": "State"}
 
 
 class ValidationPage(ModulePage):
     title = "Module 6 — Validate Schedules"
-    subtitle = ("Checks every imported schedule. Passed schedules are copied to the 'validated' folder; "
-                "failures are listed below and saved as validation_failed.csv. Select rows to ignore their "
-                "errors and add those schedules to the validated list.")
+    subtitle = ("Checks the imported schedules of the selected season, sample and crop(s). "
+                "Passed schedules are copied to the 'validated' folder; failures are listed below and saved as "
+                "validation_failed.csv. Select rows to ignore their errors and add those schedules to the validated "
+                "list. Schedules of other seasons, samples and crops keep their result.")
 
     def __init__(self, master, app):
         super().__init__(master, app)
         self.folder = None
+        self.sel = service.ALL
+        self.opts = {"seasons": [], "samples": [], "crops": {}}
         bar = ttk.Frame(self)
         bar.pack(anchor="w", fill="x")
-        tile_button(bar, "Validate Schedules", self._run).pack(side="left")
-        self.open_btn = ttk.Button(bar, text="Open folder", state="disabled", command=lambda: open_folder(self.folder))
-        self.open_btn.pack(side="left", padx=12)
+        self.panel = SelectionPanel(bar, samples=ONE, crops=MANY, on_season=self._season_changed,
+                                    on_change=self._selection_edited)
+        self.panel.pack(side="left", fill="y", padx=(0, 10))
+        self.crop_grid = self.panel.crop_grid
+        acts = ttk.Frame(bar)
+        acts.pack(side="left", fill="y")
+        tile_button(acts, "Validate Schedules", self._run).pack(anchor="w", fill="x")
+        self.open_btn = ttk.Button(acts, text="Open folder", state="disabled", command=lambda: open_folder(self.folder))
+        self.open_btn.pack(anchor="w", fill="x", pady=(8, 0))
         self.summary = ttk.Label(self, style="OkBanner.TLabel")
-        self.warn = ttk.Label(self, style="Sub.TLabel", justify="left", wraplength=1000)
+        self.warn = ttk.Label(self, style="Sub.TLabel", justify="left", wraplength=px(1000))
         self.warn.pack(anchor="w", pady=(10, 0))
 
         self.actions = ttk.Frame(self)
@@ -41,10 +56,31 @@ class ValidationPage(ModulePage):
         self.sel_label = ttk.Label(self.actions, style="Sub.TLabel")
         self.sel_label.pack(side="left", padx=12)
 
-        self.table = DataFrameTable(self, height=16, multi=True, on_select=lambda _i: self._selection_changed())
+        self.table = DataFrameTable(self, height=7, multi=True, on_select=lambda _i: self._selection_changed())
         self.table.pack(fill="both", expand=True, pady=6)
+        self.refresh()
 
     def refresh(self) -> None:
+        """Year/State changed: seasons and samples of the Master List; the first season and sample selected."""
+        self.opts = service.options(self.state, self.year)
+        self.panel.set_seasons([(code, f"{code} · {name}" if name else code) for code, name in self.opts["seasons"]])
+        self.panel.set_samples([(s, f"{SAMPLE_NAMES.get(s, s)} ({s})") for s in self.opts["samples"]])
+        self.panel.select_first(sample=True)
+        self._selection_edited()
+
+    def _season_changed(self) -> None:
+        crops = self.opts["crops"].get(self.panel.season(), [])
+        self.panel.set_crops([(cd, f"{cd} - {nm}" if nm else cd) for cd, nm in crops])
+
+    def _selection(self) -> service.Selection:
+        return service.Selection(self.panel.season() or None, self.panel.sample() or None,
+                                 tuple(self.panel.crops()))
+
+    def _selection_edited(self) -> None:
+        """A new choice: the list shown belongs to the previous selection."""
+        self._clear_result()
+
+    def _clear_result(self) -> None:
         self.summary.pack_forget()
         self.actions.pack_forget()
         self.warn.configure(text="")
@@ -87,14 +123,19 @@ class ValidationPage(ModulePage):
 
     # ---------------------------------------------------------------- actions
     def _run(self) -> None:
-        state, year = self.state, self.year
+        state, year, sel = self.state, self.year, self._selection()
+        if not sel.season or not sel.sample or not sel.crops:
+            show_error("Validate Schedules", ValueError("Select a season, a sample and at least one crop "
+                                                        "(Select All for every crop)"))
+            return
 
         def done(res, err):
             if err:
                 show_error("Validation failed", err)
                 return
+            self.sel = sel
             self._show(res)
-        self.app.run_task("Validating schedules…", lambda _p: service.validate(state, year), done)
+        self.app.run_task("Validating schedules…", lambda _p: service.validate(state, year, sel), done)
 
     def _ignore(self) -> None:
         uids = self._selected_uids()
@@ -116,5 +157,6 @@ class ValidationPage(ModulePage):
                 show_error("Ignore errors failed", err)
                 return
             self._show(res)
-        self.app.run_task("Ignoring errors and re-validating…", lambda _p: service.ignore_errors(state, year, uids),
-                          done)
+        sel = self.sel
+        self.app.run_task("Ignoring errors and re-validating…",
+                          lambda _p: service.ignore_errors(state, year, uids, sel), done)

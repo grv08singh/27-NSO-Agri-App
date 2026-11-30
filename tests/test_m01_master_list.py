@@ -1,3 +1,4 @@
+import pandas as pd
 from krishi_soft.core import lookups, paths, repo
 from krishi_soft.modules.m01_master_list import service
 
@@ -45,7 +46,11 @@ def test_file_without_year_and_bad_codes_are_errors(sandbox):
     text = " | ".join(i["ERROR"] for i in rep.issues)
     assert "year missing in file name" in text
     assert "not a number: STATE='e'" in text
-    assert not paths.masterlist_root().exists() or not list(paths.masterlist_root().rglob("*.csv"))
+    assert not list(paths.masterlist_root().rglob(paths.masterlist_glob().split("/")[-1]))        # no Master List saved
+    errors = pd.read_csv(paths.ml_errors_file("Tamil Nadu") if paths.ml_errors_file("Tamil Nadu").exists()
+                         else paths.ml_errors_file(), dtype=str, keep_default_na=False)
+    assert {"STATE", "YEAR", "FILE", "SHEET", "ROW", "COLUMN", "VALUE", "PROBLEM"} <= set(errors.columns)
+    assert errors["PROBLEM"].str.contains("not a number").any()
 
 
 def test_import_adds_missing_crops_to_crop_info(sandbox):
@@ -114,3 +119,38 @@ def test_state_taken_from_exptid_when_missing(sandbox):
     row.pop("STATE")
     _import(sandbox, {"S": [row]})
     assert repo.load_masterlist("Tamil Nadu", "2025-26").STATE.iloc[0] == "33"
+
+
+def test_masterlist_checks_rules():
+    from krishi_soft.modules.m01_master_list import checks
+    full = dict(ml_row(), HSEASONNAME="खरीफ", HSAMPLENAME="केंद्रीय", HSTATENAME="तमिलनाडु", SROCODE="3321",
+                SRONAME="CHENNAI", HSRONAME="चेन्नई", HRONAME="चेन्नई", HDISTRICTNAME="तिरुवल्लूर",
+                HCROPNAME="गन्ना", STATUS="", _SHEET="S")
+    rows = [dict(full, _ROW="2"), dict(full, EXPT="2", EXPTID="133010114002", _ROW="3")]
+    present = set(checks.COLUMN_NAMES) | {"EXPTID"}
+    assert checks.check_file(pd.DataFrame(rows), present) == []
+    bad = [dict(rows[0], ROCODE="342", DISTRICTNAME="TIRUVALLUR"), dict(rows[1], _ROW="3"),
+           dict(rows[1], _ROW="4", SELORDER="31", EXPTID="133013114002"), dict(rows[0], _ROW="5", HCROPNAME="GANNA")]
+    found = {(i["ROW"], i["COLUMN"], i["PROBLEM"].split(" (")[0]) for i in checks.check_file(pd.DataFrame(bad), present)}
+    assert ("2", "ROCODE", "RO code does not start with the STATE code") in found
+    assert ("4", "SELORDER", "Must be 01 to 25") in found
+    assert ("5", "HCROPNAME", "Must be written in Hindi") in found
+    assert any(r == "2" and c == "DISTRICTNAME" for r, c, _p in found)              # one district, two names
+    missing = checks.check_file(pd.DataFrame(rows).drop(columns=["HCROPNAME"]), present - {"HCROPNAME"})
+    assert missing[0]["PROBLEM"].startswith("Column(s) missing") and missing[0]["COLUMN"] == "HCROPNAME"
+
+
+def test_import_saves_ml_errors_and_village_columns(sandbox):
+    _import(sandbox, {"S": [ml_row(), ml_row(EXPT="2", EXPTID="133010114002", ROCODE="342")]})
+    errors = pd.read_csv(paths.ml_errors_file("Tamil Nadu"), dtype=str, keep_default_na=False)
+    assert errors.STATE.unique().tolist() == ["33"] and errors.YEAR.unique().tolist() == ["2025-26"]
+    assert "RO code does not start with the STATE code" in set(errors.PROBLEM)
+    ml = repo.load_masterlist("Tamil Nadu", "2025-26")
+    assert list(ml.columns[-2:]) == ["VILL_NM", "VILL_LGD"]
+    ml.loc[0, ["VILL_NM", "VILL_LGD"]] = ["KANCHIPADI", "123456"]                  # as Module 2 fills them
+    repo.save(ml, paths.masterlist_file("Tamil Nadu", "2025-26"))
+    _import(sandbox, {"S": [ml_row(), ml_row(EXPT="2", EXPTID="133010114002")]})
+    again = repo.load_masterlist("Tamil Nadu", "2025-26").set_index("UID")
+    assert again.loc[ml.loc[0, "UID"], ["VILL_NM", "VILL_LGD"]].tolist() == ["KANCHIPADI", "123456"]
+    errors = pd.read_csv(paths.ml_errors_file("Tamil Nadu"), dtype=str, keep_default_na=False)
+    assert "RO code does not start with the STATE code" not in set(errors.PROBLEM)  # replaced by the new run

@@ -1,4 +1,4 @@
-"""Page shown for modules whose specification is still to come (7, 8, 9)."""
+"""Page shown for modules whose specification is still to come (9)."""
 from __future__ import annotations
 
 from tkinter import ttk

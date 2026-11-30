@@ -11,6 +11,7 @@ import pandas as pd
 from krishi_soft.core.report import RunReport
 from krishi_soft.ui.table import DataFrameTable
 from krishi_soft.ui.theme import P, draw_leaf
+from krishi_soft.ui.scaling import fit_geometry, pad, px
 
 
 def tile_button(master, text: str, command, small: bool = False) -> ttk.Button:
@@ -22,26 +23,48 @@ def page_header(master, title: str, subtitle: str = "") -> ttk.Frame:
     f = ttk.Frame(master)
     row = ttk.Frame(f)
     row.pack(anchor="w")
-    mark = tk.Canvas(row, width=34, height=34, highlightthickness=0, background=P["bg"])
-    draw_leaf(mark, 17, 18, 13, angle=-50)
-    mark.pack(side="left", padx=(0, 8))
+    mark = tk.Canvas(row, width=px(34), height=px(34), highlightthickness=0, background=P["bg"])
+    draw_leaf(mark, px(17), px(18), px(13), angle=-50)
+    mark.pack(side="left", padx=(0, px(8)))
     ttk.Label(row, text=title, style="Title.TLabel").pack(side="left")
-    tk.Frame(f, height=3, width=90, background=P["accent"]).pack(anchor="w", pady=(4, 6))
+    tk.Frame(f, height=px(3), width=px(90), background=P["accent"]).pack(anchor="w", pady=(px(4), px(6)))
     if subtitle:
-        ttk.Label(f, text=subtitle, style="Sub.TLabel", wraplength=900, justify="left").pack(anchor="w")
+        sub = ttk.Label(f, text=subtitle, style="Sub.TLabel", wraplength=px(900), justify="left")
+        sub.pack(anchor="w", fill="x")
+        f.bind("<Configure>", lambda e: sub.configure(wraplength=max(px(300), min(px(1100), visible_width(f, e.width)
+                                                                                  - px(10)))))
     return f
 
 
-def card(master, padding: int = 14) -> ttk.Frame:
+def visible_width(w: tk.Misc, width: int) -> int:
+    """width, but no wider than the scrolling area (ui/scroll.FitScroll) the widget sits in: text wraps to what
+    can be seen."""
+    m = w.master
+    while m is not None:
+        canvas = getattr(m, "canvas", None)
+        if canvas is not None and hasattr(m, "inner"):
+            return min(width, max(1, canvas.winfo_width() - (w.winfo_rootx() - canvas.winfo_rootx())))
+        m = m.master
+    return width
+
+
+def card(master, padding=14) -> ttk.Frame:
     """A white panel with a straw-coloured border."""
-    return ttk.Frame(master, style="Card.TFrame", padding=padding)
+    return ttk.Frame(master, style="Card.TFrame", padding=pad(padding))
 
 
-def open_folder(path: Path) -> None:
+def open_folder(path: Path, create: bool = False) -> None:
+    """Open a folder in Explorer; with create=True a missing folder is made first (the input folders)."""
     path = Path(path)
     if not path.exists():
-        messagebox.showwarning("Folder not found", f"{path}\ndoes not exist yet.")
-        return
+        if not create:
+            messagebox.showwarning("Folder not found", f"{path}\ndoes not exist yet.")
+            return
+        try:
+            path.mkdir(parents=True, exist_ok=True)
+        except OSError as e:
+            messagebox.showerror("Folder not created", f"{path}\ncould not be created: {e}")
+            return
     os.startfile(path)          # Windows
 
 
@@ -94,7 +117,7 @@ class ReportView(ttk.Frame):
 def report_dialog(root: tk.Misc, rep: RunReport, error_title: str) -> None:
     win = tk.Toplevel(root)
     win.title(rep.title)
-    win.geometry("1150x640")
+    fit_geometry(win, 1150, 640)
     win.configure(background=P["bg"])
     ttk.Button(win, text="Close", style="Home.TButton", width=14, command=win.destroy).pack(
         side="bottom", pady=(4, 14))                       # packed first so it is never squeezed out

@@ -11,11 +11,13 @@ from krishi_soft.modules.m07_estimates.page_common import GROUP, Picker, get_ctx
 from krishi_soft.ui.components import open_folder, show_error, tile_button
 from krishi_soft.ui.form_grid import FormSheet, ScrollFrame
 from krishi_soft.ui.page_base import ModulePage
+from krishi_soft.ui.scaling import px
 
 
 class ConfidentialPage(ModulePage):
     title = "Module 7.4 — Confidential Sheet"
-    subtitle = ("Sheet conf('P) of the T-test workbook: current, previous-year and GCES yield with % S.E., % differences "
+    subtitle = ("Not for Cotton (cotton runs as a whole from 7.1).  "
+                "Sheet conf('P) of the T-test workbook: current, previous-year and GCES yield with % S.E., % differences "
                 "(* = significant in 7.3), planned, analysed and response — the first sheet of the crop workbook.")
 
     def __init__(self, master, app):
@@ -34,8 +36,8 @@ class ConfidentialPage(ModulePage):
                                    command=lambda: open_folder(paths.estimates_dir(self.state, self.year,
                                                                                    self.picker.season()[1])))
         self.open_btn.pack(anchor="w", pady=(10, 0))
-        self.status = ttk.Label(top, style="Sub.TLabel", justify="left", wraplength=520)
-        self.status.pack(side="left", fill="both", padx=(16, 0))
+        self.status = ttk.Label(self, style="Sub.TLabel", justify="left", wraplength=px(1100))
+        self.status.pack(anchor="w", fill="x", pady=(8, 0))             # below the selection panel
 
         bottom = ttk.Frame(self)
         bottom.pack(side="bottom", fill="x", pady=(6, 0))

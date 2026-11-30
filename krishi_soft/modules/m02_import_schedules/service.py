@@ -116,6 +116,9 @@ def import_schedules(progress: Progress | None = None) -> RunReport:
         file_rows.append(counts)
     rep.summary["Rows read per file"] = pd.DataFrame(file_rows).fillna(0)
     rep.summary["Saved"] = _save(collected, now, rep)
+    if not rep.summary["Saved"].empty:
+        rep.summary["Village names in the Master List"] = pd.DataFrame(
+            [fill_villages(r["STATE"], r["YEAR"]) for r in rep.summary["Saved"].to_dict("records")])
     rep.save_issues("schedule_import_errors")
     log.info("Schedule import: %s files, %s issues", len(files), len(rep.issues))
     return rep
@@ -161,3 +164,63 @@ def _save(collected: dict[str, list[pd.DataFrame]], now: str, rep: RunReport) ->
     counts = [c for c in df.columns if c not in ("STATE", "YEAR")]
     df[counts] = df[counts].fillna(0).astype(int)
     return df
+
+
+# ---------------------------------------------------------------- Master List VILL_NM / VILL_LGD
+BLOCK1 = "Sch20Block1"
+_lgd_cache: dict = {}
+
+
+def _norm(name: str) -> str:
+    return " ".join(clean(name).upper().replace(".", " ").split())
+
+
+def _lgd_lookup(state_code: str) -> dict[tuple[str, str], str]:
+    """(DISTRICT, village name) -> LGD code for one state; names found more than once are left out."""
+    path = paths.lgd_villages_file()
+    if not path.exists():
+        return {}
+    key = (str(path), path.stat().st_mtime)
+    if _lgd_cache.get("key") != key:
+        _lgd_cache.clear()
+        _lgd_cache["key"] = key
+        _lgd_cache["df"] = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig",
+                                       compression="gzip")
+    df = _lgd_cache["df"]
+    df = df[df["STATE"] == state_code]
+    out: dict[tuple[str, str], set] = {}
+    for d, v, code in zip(df["DISTRICT"], df["VILL_NM"].map(_norm), df["VILL_LGD"]):
+        out.setdefault((d, v), set()).add(code)
+    return {k: next(iter(s)) for k, s in out.items() if len(s) == 1}
+
+
+def fill_villages(state: str, year: str) -> dict:
+    """Master List VILL_NM = the village of the schedule (Block 1: the original village ORGVILL when the plot was
+    substituted, else the surveyed village SURVVILL); VILL_LGD = its LGD code when the name is found exactly once
+    in the state + district of lgd_villages.csv.gz. Rows without a Block 1 keep what they had."""
+    path = paths.masterlist_file(state, year)
+    ml = repo.load_cached(path)
+    b1 = repo.load_table(state, year, BLOCK1)
+    if ml.empty:
+        return {"STATE": state, "YEAR": year, "EXPERIMENTS": 0, "VILL_NM": 0, "VILL_LGD": 0}
+    ml = ml.copy()
+    for c in ("VILL_NM", "VILL_LGD"):
+        if c not in ml.columns:
+            ml[c] = ""
+    if not b1.empty:
+        b1 = b1.drop_duplicates("UID", keep="last")
+        org = b1["ORGVILL"].map(clean) if "ORGVILL" in b1.columns else pd.Series("", index=b1.index)
+        surv = b1["SURVVILL"].map(clean) if "SURVVILL" in b1.columns else pd.Series("", index=b1.index)
+        names = dict(zip(b1["UID"], [o or s for o, s in zip(org, surv)]))
+        has = ml["UID"].isin(names)
+        ml.loc[has, "VILL_NM"] = ml.loc[has, "UID"].map(names)
+    code = pad(ml["STATE"].mode().iat[0], 2) if (ml["STATE"] != "").any() else ""
+    lgd = _lgd_lookup(code)
+    ml["VILL_LGD"] = [lgd.get((pad(d, 2), _norm(v)), "") if v else ""
+                      for d, v in zip(ml["DISTRICT"], ml["VILL_NM"])]
+    repo.save(ml, path)
+    return {"STATE": state, "YEAR": year, "EXPERIMENTS": len(ml), "VILL_NM": int((ml["VILL_NM"] != "").sum()),
+            "VILL_LGD": int((ml["VILL_LGD"] != "").sum()),
+            "NOTE": "" if paths.lgd_villages_file().exists() else
+            f"{paths.lgd_villages_file().name} not found — run tools/make_lgd_villages.py"}
+

@@ -20,11 +20,15 @@ class ImportSchedulesPage(ModulePage):
         bar.pack(anchor="w", fill="x")
         tile_button(bar, "Import Schedules", self._run).pack(side="left")
         ttk.Button(bar, text="Open input folder",
-                   command=lambda: open_folder(paths.import_schedules_dir())).pack(side="left", padx=12)
+                   command=lambda: self._open_input()).pack(side="left", padx=12)
         self.files_label = ttk.Label(bar, style="Sub.TLabel")
         self.files_label.pack(side="left", padx=12)
         self.report = ReportView(self, "Schedules have errors")
         self.report.pack(fill="both", expand=True, pady=10)
+        self.refresh()
+
+    def _open_input(self) -> None:
+        open_folder(paths.import_schedules_dir(), create=True)          # made when it does not exist yet
         self.refresh()
 
     def refresh(self) -> None:

@@ -1,6 +1,8 @@
 """7.1 Prepare Estimate page: Season | Sample(s) | Crop code(s) + Submit, then the ESTIMATE.accdb pages as tabs:
 Basic Data (BD) -> Area Sheet -> Intermediate Table -> Variance -> % S.E. -> Compiled Data, each with NEXT.
 
+Season: the first one selected on arrival. Crop codes (no Select All / Clear All): ticking a code shows only the codes
+of its 2-digit crop (not ticked); nothing ticked shows all again.
 Cotton: ticking a cotton crop code ticks all cotton codes and hides the other crops (and the other way round);
 2-picking / 4-picking and the Ginning Ratio must be given before Submit, which then runs the whole of Module 7
 for cotton (page_cotton.CottonView, both samples together)."""
@@ -17,6 +19,7 @@ from krishi_soft.ui.components import open_folder, show_error
 from krishi_soft.ui.page_base import ModulePage
 from krishi_soft.ui.form_grid import Cell, GridTable, ScrollFrame
 from krishi_soft.ui.theme import FONT
+from krishi_soft.ui.scaling import px
 
 AREA_HELP = ("White boxes are for entry.  merge dist code: code of the district whose experiments and area are "
              "added to this district — enter 1 as merge dist code of that district (its row becomes 0).")
@@ -70,9 +73,9 @@ class PreparePage(ModulePage):
         msgs.pack(side="left", fill="x", expand=True)
         self.result_lbl = ttk.Label(msgs, style="Section.TLabel")
         self.result_lbl.pack(anchor="w")
-        self.status = ttk.Label(msgs, style="Sub.TLabel", justify="left", wraplength=1000)
+        self.status = ttk.Label(msgs, style="Sub.TLabel", justify="left", wraplength=px(600))   # then: msgs width
         self.status.pack(anchor="w", fill="x")
-        msgs.bind("<Configure>", lambda e: self.status.configure(wraplength=max(300, e.width - 10)))
+        msgs.bind("<Configure>", lambda e: self.status.configure(wraplength=max(px(300), e.width - px(10))))
 
         self.cotton_view = CottonView(self, self)
         self.book = ttk.Notebook(self)
@@ -112,9 +115,9 @@ class PreparePage(ModulePage):
         ttk.Label(bar, text="Prepared by").pack(side="left")
         self.prepared_by = ttk.Entry(bar, width=20, font=(FONT, 10))
         self.prepared_by.pack(side="left", padx=(4, 14))
-        ttk.Label(bar, style="Sub.TLabel", text="(ratios are copied to every district and saved to crop_info.csv)"
-                  ).pack(side="left")
-        ttk.Label(area, style="Sub.TLabel", text=AREA_HELP).pack(anchor="w")
+        ttk.Label(area, style="Sub.TLabel", justify="left", wraplength=px(900),
+                  text="The ratios are copied to every district and saved to crop_info.csv.  " + AREA_HELP
+                  ).pack(anchor="w")
         nav = ttk.Frame(area)
         nav.pack(side="bottom", fill="x", pady=(6, 0))
         scroll = ScrollFrame(area)
@@ -162,7 +165,7 @@ class PreparePage(ModulePage):
         return set(a) | set(b)
 
     def _cotton_rules(self) -> None:
-        """Cotton codes are ticked all together and never with other crops (selection.cotton_ticks)."""
+        """Cotton codes are ticked all together; another code shows only its 2-digit crop (selection.cotton_ticks)."""
         codes = list(self.picker.crop_values)
         cot = self._cotton_codes() & set(codes)
         ticked = set(self.picker.crops())
@@ -190,6 +193,7 @@ class PreparePage(ModulePage):
             self.next_btn.pack_forget()
         else:
             self.cotton_box.pack_forget()
+            samples.select([])                               # the samples cotton ticked: the user picks again
             samples.set_enabled(True)
             self.cotton_view.pack_forget()
             self.book.pack(fill="both", expand=True, pady=(10, 0))

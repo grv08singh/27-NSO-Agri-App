@@ -68,15 +68,16 @@ All folder and file names below come from **`config.toml`** (§2.1); the code ne
 │   │   └── log.py                  #   app logger -> logs/krishi_soft.log
 │   ├── modules/
 │   │   ├── registry.py             # ordered ModuleSpec list -> builds the workspace left pane
-│   │   ├── placeholder_page.py     # page for modules not yet specified (8, 9)
-│   │   ├── m01_master_list/        # reader.py (sheets, headers) + service.py   (UI = Home page)
+│   │   ├── placeholder_page.py     # page for modules not yet specified (9)
+│   │   ├── m01_master_list/        # reader.py (sheets, headers) + checks.py (Master List rules) + service.py   (UI = Home page)
 │   │   ├── m02_import_schedules/   # mdb_reader.py + excel_reader.py (stub) + service.py + page.py
 │   │   ├── m03_control_register/   # service.py + page.py
 │   │   ├── m04_nr/                 # service.py + page.py
 │   │   ├── m05_view_edit/          # service.py + docx_export.py (port of c03) + page.py
 │   │   ├── m06_validation/         # rules.py (rule registry) + service.py + page.py
-│   │   └── m07_estimates/          # 7.1-7.4: calc.py (Access port), prepare/info/ttest/confidential.py,
-│   │                               #   data.py, store.py, excel.py, selection.py, page_*.py
+│   │   ├── m07_estimates/          # 7.1-7.4: calc.py (Access port), prepare/info/ttest/confidential.py,
+│   │   │                           #   data.py, store.py, excel.py, selection.py, page_*.py
+│   │   └── m08_rc7/                # cleaning.py (port of the RC7 cleaning script) + service.py + page.py
 │   └── ui/
 │       ├── theme.py                # agriculture theme: palette, ttk styles, drawn FieldBanner / leaf / icon
 │       ├── main_window.py          # Tk root: Home <-> Workspace frames, status bar, run_task()
@@ -84,25 +85,30 @@ All folder and file names below come from **`config.toml`** (§2.1); the code ne
 │       ├── page_base.py            # ModulePage base class (title, subtitle, refresh())
 │       ├── app_state.py            # AppState (app.ctx): year, state + change listeners
 │       ├── table.py                # DataFrameTable: Treeview for a DataFrame, sort, select, editable cells
+│       ├── tickgrid.py             # TickGrid: tick boxes in columns (crop choices of Modules 4, 6, 7)
+│       ├── scaling.py              # one scale factor for screen size + Windows scaling, px() (§5.2)
+│       ├── scroll.py               # FitScroll page holder + one mouse-wheel handler (§5.2)
 │       ├── components.py           # styles, tile_button, ReportView/report_dialog, open_folder
 │       └── worker.py               # run_in_thread(): background jobs, results via root.after()
 ├── tools/create_shortcut.ps1       # creates the double-click Krishi-Soft.lnk shortcuts
+├── tools/make_lgd_villages.py      # builds a00_common_db/lgd_villages.csv.gz from the DGCES mapping (Module 2)
 ├── resources/as20.docx             # Schedule 2.0 print template (copied from test-data/06_…)
 ├── resources/krishi_soft.ico       # app / shortcut icon
 ├── resources/cotton_estimate_template.xlsx  # layout of the cotton workbook (tools/make_cotton_template.py)
 ├── Import_MasterList/              # INPUT drop folder for Module 1 (*.xlsx, *.xls, *.csv)
 ├── Import_Schedules/               # INPUT drop folder for Module 2 (*.mdb, *.accdb; Excel later)
 ├── artifacts/                      # ALL app-generated data (git-ignored except a00_common_db)
-│   ├── a00_common_db/              #   crop_info.csv, district_info.csv, state_info.csv (auto-built, editable)
-│   ├── a01_MasterList_db/<State>/MasterList_<State>_<YYYY-YY>.csv
+│   ├── a00_common_db/              #   crop_info.csv, district_info.csv, state_info.csv (auto-built, editable), lgd_villages.csv.gz
+│   ├── a01_MasterList_db/<State>/ML_<YYYY-YY>.csv
 │   ├── a02_imported_Schedules/<State>/<YYYY-YY>/Sch20RC7.csv, Sch20Block*.csv
-│   ├── a03_Control_Register/<State>/<YYYY-YY>/CR_RC7.csv
-│   ├── a04_NR/<State>/<YYYY-YY>/<YYYY-MM-DD>/Central_NR.csv, State_NR.csv   (all seasons)
-│   │                                        └── Season_<code>/Central_NR.csv, State_NR.csv   (one season)
+│   ├── a03_Control_Register/<State>/<YYYY-YY>/CR_RC7.csv, <Season Nm>_<Sample>_CR.csv, <Season Nm>_<Sample>_CropWise_CR.csv
+│   ├── a04_NR/<State>/<YYYY-YY>/<YYYY-MM-DD>/Central_NR_<crop>.csv, State_NR_<crop>.csv   (all seasons; per crop)
+│   │                                        └── Season_<code>/Central_NR_<crop>.csv, State_NR_<crop>.csv   (one season)
 │   ├── a05_Schedule_print/<State>/<YYYY-YY>/<UID>.docx, edit_log.csv
 │   ├── a06_validation/<State>/<YYYY-YY>/validated/…, validation_failed.csv
 │   ├── a07_Estimates/<State>/<YYYY-YY>/<Season Name>/<Crop_cd>_<Season Name>_<Crop_Nm>.xlsx,
 │   │                                   All_Est_Values.csv, CropWise_District_Area.csv, All_Crops.csv
+│   ├── a08_RC7/<State>/<YYYY-YY>/<Season Name>_RC7.csv   (Module 8; Central + State rows)
 │   └── z99_logs/                   #   <timestamp>_masterlist_errors.csv, _schedule_import_errors.csv
 ├── logs/krishi_soft.log            # application log (git-ignored)
 ├── tests/                          # pytest: each test runs on its own temp config + folders
@@ -116,8 +122,8 @@ All folder and file names below come from **`config.toml`** (§2.1); the code ne
 | Section | Keys | Meaning |
 |---|---|---|
 | `[folders]` | `import_masterlist, import_schedules, artifacts, resources, logs` | top-level folders; relative paths resolve against the folder holding `config.toml`; absolute paths are allowed (e.g. a shared drive) |
-| `[artifacts]` | `common_db, masterlist_db, imported_schedules, control_register, nr, schedule_print, validation, estimates, run_reports` | sub-folders of `artifacts` |
-| `[files]` | `crop_info, district_info, state_info, masterlist ({state},{year}), control_register, central_nr, state_nr, nr_season_dir ({season}), validated_dir, validation_failed, ignored_errors, all_est_values, district_area, crop_workbook ({crop_cd},{season_name},{crop_nm}), crop_pdf ({crop_cd},{season_name},{crop_nm}), all_crops, edit_log, schedule_docx ({uid}), schedule_template, cotton_template, app_log` | file names / patterns |
+| `[artifacts]` | `common_db, masterlist_db, imported_schedules, control_register, nr, schedule_print, validation, estimates, rc7, run_reports` | sub-folders of `artifacts` |
+| `[files]` | `crop_info, ml_errors, lgd_villages, district_info, state_info, masterlist ({year}; {state} optional), control_register, cr_ro ({season},{sample}), cr_crop ({season},{sample}), central_nr ({crop}), state_nr ({crop}), nr_season_dir ({season}), validated_dir, validation_failed, ignored_errors, all_est_values, district_area, crop_workbook ({crop_cd},{season_name},{crop_nm}), crop_pdf ({crop_cd},{season_name},{crop_nm}), all_crops, rc7_out ({season}), edit_log, schedule_docx ({uid}), schedule_template, cotton_template, app_log` | file names / patterns |
 | `[import]` | `masterlist_patterns, schedule_patterns` | which files the import buttons pick up |
 
 To run against another data location, copy `config.toml`, edit it, and start with
@@ -232,7 +238,7 @@ State workspace                                               │
   top bar:  ⟵ Home   Year ▼   State ▼   (changeable on every page)
   left pane: 2 Import Schedules · 3 Control Register · 4 Generate NR · 5 View/Edit ·
              6 Validate · 7 Crop Estimates (7.1 Prepare Estimate · 7.2 Information Accompanying ·
-             7.3 T-test · 7.4 Confidential Sheet) · 8 Aggregation · 9 Module 9
+             7.3 T-test · 7.4 Confidential Sheet) · 8 RC7 Preparation · 9 Module 9
   status bar: current task + progress bar
 ```
 
@@ -241,11 +247,36 @@ State workspace                                               │
   - Big tile **Import Master List** → runs Module 1 in the background, then a report window; if there
     are errors it is headed in red **"Master List has errors"**. Refreshes years and tiles.
   - 24 state tiles = first 24 rows of `state_info.csv` by `HOME_ORDER`; a tile is clickable only if
-    `MasterList_<State>_<Year>.csv` exists. Clicking opens the workspace for that state.
+    `<State>/ML_<Year>.csv` exists. Clicking opens the workspace for that state.
 - **Workspace** (`ui/main_window.py`): State dropdown lists only states with a Master List for the
   chosen year; changing Year/State calls `refresh()` on every open module page.
 - One main window; Home and Workspace are frames swapped with `tkraise()`; the Schedule view in
   M5 is a frame inside the M5 page (Back returns to the search results).
+- **Open input folder** (Home: `Import_MasterList/`, Module 2: `Import_Schedules/`) creates the folder when it
+  does not exist yet, then opens it (`components.open_folder(path, create=True)`).
+
+### 5.2 Screen size and Windows scaling — `ui/scaling.py`, `ui/scroll.py`
+
+The pages are laid out for **1280 × 720 pixels at 100 % Windows scaling**. On other PCs the window used to run off
+the screen (fixed pixel sizes, a 1080 × 700 minimum size, text in points growing with the scaling while the rest
+did not). Now (finding F28):
+
+1. **One scale factor** chosen at start-up (`scaling.setup`): Windows scaling (dpi / 96) × *fit*, where *fit* =
+   min(1, screen work area without the taskbar ÷ 1280 × 720 at that scaling), never below 0.75. It sets
+   `tk scaling` (all fonts, in points) and `px()` converts the design pixel sizes (paddings of the theme, of cards
+   and pages, banner heights and drawing, table row height = font line height + 8, column margins, tick-box and
+   radio-button sizes, text wrap widths). So the window looks the same — only larger or smaller — at 100 / 125 /
+   150 / 175 % and from 1366 × 768 to 4K screens. `KRISHI_SCALE=0.9` (environment) forces a factor.
+2. **Pages scroll when they do not fit** (`FitScroll`): every module page, the Home page and the module list sit in
+   a holder that fills the window when there is room (tables grow) and keeps the page's own size, with scroll
+   bars, when there is not. One mouse-wheel handler scrolls the nearest scrollable area under the pointer
+   (tables and drop-downs scroll themselves; *Shift* + wheel scrolls sideways).
+3. The window opens maximised; its normal size and every dialog (report window) are limited to the screen's work
+   area (`fit_geometry`); minimum size 720 × 460 design pixels. dpi awareness: Windows 8.1+ API, with the
+   Vista / 7 one as fallback (no blurry bitmap stretching).
+
+Checked by screenshots at factor 0.85 (1024 × 600 window), 1.0 (1100 × 650) and 1.37 (150 % on a 1920 × 1080
+screen): nothing is cut off; pages that are wider or taller than the window scroll.
 
 ### 5.1 Look & feel — `ui/theme.py`
 
@@ -257,7 +288,7 @@ State workspace                                               │
 | Actions | big green tile buttons; gold *Submit* / *Close*; white state cards with gold hover, greyed when disabled |
 | Tables | green headings, striped rows, selected row light green, editable cells pale green, edited cells gold; column widths measured from the font |
 | Messages | red banner for errors, green banner for success; green status bar with gold progress (shown only while busy) |
-| Other | Segoe UI fonts, generated leaf window icon, Windows DPI awareness (sharp text); window opens maximised |
+| Other | Segoe UI fonts, generated leaf window icon, Windows DPI awareness (sharp text); window opens maximised; one scale factor for every screen (§5.2) |
 
 Artwork is drawn on Tk canvases — no image files, and no emoji (Tk 8.6 cannot draw characters
 outside the Basic Multilingual Plane reliably).
@@ -277,6 +308,8 @@ tabs *Errors & warnings*, *Sheets read* (file, sheet, rows read / imported / not
 **"Master List has errors"**; the lines (`LEVEL, FILE, SHEET, ROW, YEAR, ERROR`) are also saved as
 `artifacts/z99_logs/<timestamp>_masterlist_errors.csv`.
 **Input** Every `*.xlsx / *.xls / *.csv` in `Import_MasterList/` (recursive). Samples: `test-data/01_Master List/`.
+*Open input folder* creates `Import_MasterList/` when it does not exist. `.xlsx` cells are read as Excel shows them
+(number formats applied, so a code `5` formatted `00` is read `05`).
 
 **Process** (`reader.py` → `service.py`)
 1. **Read every sheet** of every workbook. For each sheet, find the header row in the first 10 rows
@@ -308,15 +341,40 @@ tabs *Errors & warnings*, *Sheets read* (file, sheet, rows read / imported / not
    `…Zaid.xlsx` + `…Zaid_updated.xlsx`); the row from the most recently modified file wins.
 8. **Split** by `STATE` (→ `STATENAME` from `state_info.csv`; unknown codes are added to it) and `YEAR` label, and **upsert by UID**
    into the existing CSV: unchanged rows keep their original `TIMESTAMP`, new/changed rows get the
-   current one. Input files are left in place (re-import is idempotent).
+   current one. Input files are left in place (re-import is idempotent). `VILL_NM` / `VILL_LGD` (filled by
+   Module 2) are kept for every UID already in the file and do not count as a change.
+9. **Master List checks** (`checks.py`, the rules of `test-data/10_ML_checks/masterlist_checks.py`), on all sheets
+   of one file together — exact repeats of a row are checked once:
 
-**Output** `artifacts/a01_MasterList_db/<State>/MasterList_<State>_<YYYY-YY>.csv`
-— all Master List columns + `UID, CROP_CD, CROP_NM, TIMESTAMP`; import report in `z99_logs/`.
+| Check | Rule |
+|---|---|
+| Columns | the 26 columns YEAR … STATUS (any letter case / order); a missing column is **one** line, not one per row; an `EXPTID` column must equal SAMPLE+STATE+DISTRICT+SELORDER+CROPCODE+EXPT |
+| Blank | every cell filled except STATUS; STATUS must be blank |
+| Codes | exact digits: SEASONCODE 1 (1–6), SAMPLE 1 (1 / 2), STATE 2, ROCODE 3, SROCODE 4, DISTRICT 2, SELORDER 2 (01–25), EXPT 1 (1 / 2), CROPCODE 4 |
+| YEAR | like `2025-26` (second year follows the first), one year per file; one state per file |
+| Code ↔ name | each code has one name (English, Hindi, SHORTSTATE; case ignored) and a name is not used for two codes (crop names per season); SAMPLENAME CENTRAL for 1, STATE for 2 |
+| Hierarchy | RO code starts with the STATE code, SRO code with its RO code; a district is under one SRO; a crop is in one season |
+| Exp-ID | unique; every village + crop has experiments 1 and 2 |
+| Language | H… columns in Hindi (Devanagari), the others without Hindi letters; SHORTSTATE 2 capitals |
+
+   **The checks report, they do not reject** (finding F24): the rows are imported as before (only rows without a
+   usable UID are left out). Every error of the import — these checks and the import's own (wrong year, bad UID
+   part …) — is written to **`Import_ML_errors.csv`** next to that state's Master Lists (`STATE, YEAR, FILE,
+   SHEET, ROW, COLUMN, VALUE, PROBLEM, CHECKED_ON`; a re-import replaces the lines of that state + year, other
+   years stay); a file whose state cannot be found goes to `a01_MasterList_db/Import_ML_errors.csv`. The lines
+   also appear in the report window. Sample: Tamil Nadu 28 lines (district names spelt two ways, e.g. district
+   06 THIRUVANNAMALAI / TIRUVANNAMALAI), Puducherry 60 (RO 332 does not start with state 34).
+
+**Output** `artifacts/a01_MasterList_db/<State>/ML_<YYYY-YY>.csv` (e.g. `Tamil Nadu/ML_2025-26.csv`; the state
+is the folder name)
+— all Master List columns + `UID, CROP_CD, CROP_NM, TIMESTAMP, VILL_NM, VILL_LGD` (the last two blank until
+Module 2 fills them); `artifacts/a01_MasterList_db/<State>/Import_ML_errors.csv`; import report in `z99_logs/`.
 
 ### Module 2 — Import Schedules  `m02_import_schedules/`
 
 **Purpose** Import Schedule 2.0 data: one `Sch20RC7` row per schedule plus its block-wise rows.
-**UI** Workspace → Module 2 page → tile *Import Schedules* → report per file/table/state/year.
+**UI** Workspace → Module 2 page → tile *Import Schedules* → report per file/table/state/year. *Open input folder*
+creates `Import_Schedules/` when it does not exist.
 **Input** `Import_Schedules/*.mdb` (sample `test-data/02_ics/NSSAS2025.mdb`); Excel = later (`excel_reader.py` stub raising `NotImplementedError`).
 
 **Process**
@@ -340,20 +398,31 @@ tabs *Errors & warnings*, *Sheets read* (file, sheet, rows read / imported / not
    Schedules whose UID is not in an existing Master List are imported with a WARNING.
 7. Result on the sample `.mdb` (1.7 s): Tamil Nadu 2025-26 = 1,880 schedules (all UIDs in the Master
    List), Puducherry 2025-26 = 60; the source `.mdb` stays byte-identical.
+8. **Village in the Master List** (`fill_villages`, after every import, for each state + year imported; finding F25):
+   `VILL_NM` = Block 1 `ORGVILL` (the original village, when the plot was substituted) else `SURVVILL`, by UID;
+   `VILL_LGD` = the village's LGD code from `artifacts/a00_common_db/lgd_villages.csv.gz` when the name is found
+   **exactly once** in the same state + district (names compared in capitals, dots and double spaces ignored);
+   otherwise blank. Report tab *Village names in the Master List* (experiments, names, LGD codes found).
+   `lgd_villages.csv.gz` (≈ 670,000 villages, 4 MB) is made once by `python tools/make_lgd_villages.py` from the
+   owner's `test-data/08_LGD_Vill_From_Rajnish/DGCES–NSO All State Mapping.xlsx` (NSO state + district code,
+   village name, village LGD code). Sample: Tamil Nadu 1,879 of 1,980 experiments get a name (101 have no
+   schedule yet), 618 an LGD code; Puducherry 30 / 8.
 
 **Output** `artifacts/a02_imported_Schedules/<State>/<YYYY-YY>/Sch20RC7.csv` and
-`Sch20Block1.csv … Sch20Block12.csv` — original columns + `UID, TIMESTAMP` (+`CROPCODE` in RC7).
+`Sch20Block1.csv … Sch20Block12.csv` — original columns + `UID, TIMESTAMP` (+`CROPCODE` in RC7); `VILL_NM`,
+`VILL_LGD` of the Master List CSV.
 
 ### Module 3 — Control Register  `m03_control_register/`
 
 **Purpose** Planned / Received / Harvested / Missed / Lost / Rejected / NR counts for Central and State samples.
-**UI** **Season** dropdown at the top (the seasons present in the state's Master List, shown as
-`SEASONCODE · SEASONNAME`, e.g. `1 · KHARIF`, `4 · RABI`; first season pre-selected) + two tiles,
+**UI** **Season** radio buttons (the Module 6 selection panel, Season card only; the seasons present in the state's
+Master List, shown as `SEASONCODE · SEASONNAME`, e.g. `1 · KHARIF`, `4 · RABI`; **the first season is selected when
+the page opens**) + two tiles,
 each showing two tables **for the selected season only** — **Central on the left, State on the right**
 (side-by-side panes, divider centred, draggable; columns fit the pane width; code and name shown in
 one column, e.g. `331 COIMBATORE`, `0311 JOWAR_UI`):
-- *Generate Control Register* — Central by Regional Office (+ TOTAL), State as one total row.
-- *Crop-Wise Control Register* — Central and State **by crop** (`CROPCODE`, `CROPNAME` + the same
+- *Control Register (CR)* — Central by Regional Office (+ TOTAL), State as one total row.
+- *Crop-Wise CR* — Central and State **by crop** (`CROPCODE`, `CROPNAME` + the same
   measures, TOTAL row last; name = Master List CROPNAME so `JOWAR_UI` / `JOWAR_IR` stay apart).
 
 A tile click always rebuilds the register (picks up new imports). Changing the season re-filters the
@@ -374,6 +443,7 @@ current view instantly; changing Year/State reloads the season list and clears t
 | Lost | count `STAGIN == 3` |
 | Rejected | count `REJ == 1` |
 | NR | Plan − Received |
+| Harvest% | Harvested × 100 / Plan, 2 decimals (`91.72`; blank when Plan = 0) — the column just after Harvested, on screen and in the CSVs, every row incl. TOTAL |
 
 3. **Season filter**: summaries use only rows whose Master List `SEASONCODE` equals the selected
    season (leading zeros ignored) — `seasons()`, `for_season()`; `ControlRegister.central(season)` /
@@ -383,18 +453,29 @@ current view instantly; changing Year/State reloads the season list and clears t
    schedules and they must still count in *Plan* and *NR* (finding F4).
 
 **Output** `artifacts/a03_Control_Register/<State>/<YYYY-YY>/CR_RC7.csv` (the joined table, **all
-seasons** — Module 4 uses it). Sample: Tamil Nadu Central Kharif 640 planned / 631 received, Rabi 560 / 539.
+seasons** — Module 4 uses it) and, in the same folder (*Open folder*), the tables of the clicked tile **for the
+season selected on screen only, one file per sample** (`save_tables`, finding F29): *Control Register (CR)* →
+`<Season Nm>_<Sample>_CR.csv`, *Crop-Wise CR* → `<Season Nm>_<Sample>_CropWise_CR.csv` (e.g.
+`KHARIF_Central_CR.csv`, `KHARIF_State_CR.csv`, `RABI_Central_CropWise_CR.csv`; Season Nm = Master List
+`SEASONNAME`, the code when blank; names from `[files] cr_ro / cr_crop`). Each file holds one screen table with
+the same rows (TOTAL included), code and name in separate columns. The saved names are shown under the tiles. Sample: Tamil Nadu Central Kharif 640 planned / 631 received, Rabi 560 / 539.
 
 ### Module 4 — Generate NR  `m04_nr/`
 
 **Purpose** Lists of non-received schedules.
-**UI** **Season** dropdown (*All seasons* + every `SEASONCODE · SEASONNAME` of the state's Master List,
-same list as Module 3; preselected when the state has only one season) + tile *Generate NR* → both lists
-on screen, captioned with the season + **Open folder** button (`os.startfile`). Changing the season clears
-the lists until *Generate NR* is clicked again.
+**UI** the Module 6 selection panel without Sample: **Season** radio buttons (every `SEASONCODE · SEASONNAME` of
+the state's Master List, then *All seasons* last; **the first season is selected when the page opens**) +
+**Crop(s)** tick boxes (the season's crops from the Master List, `CROP_CD - CROP_NM`, *Select All* / *Clear All*
+above them; **at least one crop must be ticked** — *Select All* for every crop; none ticked on arrival) + tile
+*Generate NR* (with *Open NR folder* under it) → both lists on screen, captioned with the season and crops + the
+**Open folder** button
+(`os.startfile`). Changing the season reloads the crop list and clears the lists until *Generate NR* is clicked
+again.
 **Input** Same as Module 3 (calls `m03.service.build_cr_rc7()` and refreshes `CR_RC7.csv`, all seasons).
 
-**Process** `generate(state, year, today, season=None)`
+**Process** `generate(state, year, today, season=None, crops=None)`
+- Crop filter: `CROP_CD` (2 digits) in the ticked crops (`for_crops`); none = every crop (`crop_options` lists
+  them).
 - Season filter (in code, `m03.service.for_season`): Master List `SEASONCODE` = selected code, leading
   zeros ignored; `None` = all seasons.
 - NR rows = joined rows where `RC` is blank (finding F5).
@@ -406,10 +487,14 @@ the lists until *Generate NR* is clicked again.
   generated**, so corrections to crop_info appear without re-importing; blank when the crop is not
   listed. `DISTRICTNAME` comes from the Master List.
 
-**Output** `artifacts/a04_NR/<State>/<YYYY-YY>/<YYYY-MM-DD>/Central_NR.csv` and `State_NR.csv` for all
-seasons; for one season in the sub-folder `Season_<code>/` (name from `[files] nr_season_dir` in
-config.toml), so season and all-season lists of the same day do not overwrite each other. A re-run on the
-same day for the same choice overwrites those files. Sample (Tamil Nadu): all 30 central / 70 state =
+**Output** `artifacts/a04_NR/<State>/<YYYY-YY>/<YYYY-MM-DD>/` for all seasons; for one season the sub-folder
+`Season_<code>/` (name from `[files] nr_season_dir` in config.toml), so season and all-season lists of the same day
+do not overwrite each other. **One file per crop and sample, whatever number of crops was ticked** (finding F30):
+`Central_NR_<CROP_CD>_<CROP_NM>.csv`, `State_NR_<CROP_CD>_<CROP_NM>.csv` (e.g. `Central_NR_03_JOWAR.csv`; just the
+code when the name is unknown; `CROP_CD` taken from `CROPCODE` when the Master List has none; names from
+`[files] central_nr / state_nr`). **A list without rows is not saved**, and a file of that crop and sample from an
+earlier run the same day is removed, so the folder never shows stale NR. A re-run on the same day overwrites the
+files. The screen shows the folder and the number of files saved under the tile. Sample (Tamil Nadu): all 30 central / 70 state =
 Kharif 9 / 22 + Rabi 21 / 48.
 
 ### Module 5 — View and Edit Schedules  `m05_view_edit/`
@@ -443,15 +528,22 @@ Kharif 9 / 22 + Rabi 21 / 48.
 ### Module 6 — Validate Schedules  `m06_validation/`
 
 **Purpose** Validations required before estimation.
-**UI** Tile *Validate Schedules* → result banner (checked / passed — incl. "with ignored errors" — / failed),
-warnings, table of failures, *Open folder*. In the failures table rows can be selected one, several
+**UI** The **selection panel** (`ui/selection_panel.py`, finding F31; also used by Module 7): **Season** (radio
+buttons, one), **Sample** (radio buttons, one: Central (1) / State (2)) and **Crop(s)** (tick boxes of that season's
+crops, `CROP_CD - CROP_NM`, with *Select All* / *Clear All* above them) from the state's Master List — **the first
+season and the first sample are selected when the page opens**, no crop; a season, a sample and at least one crop are
+required. Then tile
+*Validate Schedules* (with *Open folder* under it) → result banner (checked / passed — incl. "with ignored errors" — / failed),
+warnings, table of failures. In the failures table rows can be selected one, several
 (Ctrl / Shift + click) or all (*Select all*); *Ignore errors → add to validated* (with confirmation)
 ignores **all current errors of the selected schedules** and re-validates at once, so they move to
 `validated/` and leave the failed list.
 **Input** `a02_imported_Schedules/<State>/<YYYY-YY>/` (RC7 + blocks), `crop_info.csv` (`MAX_WEIGHT`).
 
 **Process**
-1. Delete `artifacts/a06_validation/<State>/<YYYY-YY>/validation_failed.csv` if present.
+1. **Selection** (`Selection(season, sample, crops)`, finding F27): only imported schedules with RC7 `SESON` =
+   season, `ST` = sample and crop code in the ticked crops (leading zeros ignored) are checked; none found →
+   message. `validate(state, year)` without a selection (code / tests only) checks every schedule.
 2. Build one row per UID as in c04 `experiments()`: RC7 + Block 9.1 (SRL 1) + Block 5.1 + Block 10.
 3. Run the **rule registry** (`rules.py`, each rule = `fn(row, ctx) -> list[(ERROR_FIELD, ERROR)]`),
    ported from `c04_datavalidation.py`:
@@ -467,9 +559,11 @@ ignores **all current errors of the selected schedules** and re-validates at onc
 | `rc7_out_of_sync` | `QTYG/QTYP/CROPCON/AFFECT` differ from block values per §4.6 | field |
 
    Blank `MAX_WEIGHT` for a crop → rule skipped and listed as a warning (not a failure).
-4. **Passed** UIDs → copy their RC7 + all block rows into `validated/` (the folder is rebuilt on each
-   run so a schedule that now fails is removed from it).
-5. **Failed** → one line per error.
+4. **Passed** UIDs → copy their RC7 + all block rows into `validated/`. The rows of the **selected** schedules are
+   rebuilt on each run (a schedule that now fails is removed); rows of schedules outside the selection stay.
+5. **Failed** → one line per error in `validation_failed.csv`, replacing the lines of the selection; lines of
+   other seasons / samples / crops stay (the file is deleted when no line is left). *Ignore errors* re-validates
+   the same selection.
 6. **Ignored errors**: `ignore_errors(state, year, uids)` appends the schedules' current errors to
    `ignored_errors.csv` (`IGNORED_ON, UID` + failed-list columns; no duplicate lines) and validates again.
    During validation an error matching UID + ERROR_FIELD + exact ERROR text in that file does not count;
@@ -507,7 +601,9 @@ single-fold T-test workbook.
 **Code** `m07_estimates/`: `selection.py` (pickers + rules), `data.py` (experiments of a selection),
 `calc.py` (the Access estimate), `prepare.py` (7.1), `info.py` (7.2), `ttest.py` + `ttest_sheets.py` (7.3),
 `confidential.py` (7.4), `store.py` (CSV files), `excel.py` (sheets in .xlsx), `page_*.py` (one page per
-sub-module), `page_common.py` (shared Season / Sample / Crop picker — one compact row of tick boxes — and
+sub-module), `page_common.py` (shared Season / Sample / Crop `Picker` — the Module 6 selection panel, `ui/selection_panel.py`,
+the first season selected when a page opens, its samples and crops not; the selection of the previous sub-module
+is applied when its *next* button is used — and
 `PageView`, which draws a page's blocks on screen exactly as `excel.py` writes them). Form-style screens (7.1
 Area Sheet) use `ui/form_grid.py` — `GridTable` (boxed cells; data-entry cells are white `Entry` boxes,
 always editable, one click puts the cursor in) and `ScrollFrame`; their cells are `core/cells.Cell`. A printed
@@ -540,9 +636,13 @@ columns are untouched).
 
 #### 7.1 Prepare Estimate — `prepare.py`, `calc.py`, `page_prepare.py`
 
-**UI** one compact row: Season (one) · Sample (tick boxes, one or both) · Crop code(s) (tick-box grid,
-4 columns, scrolls after 3 rows; several codes only when they share the 2-digit `CROP_CD`) · **Submit** ·
-*Open estimates folder*. Status / warnings and the result line sit at the bottom next to *Information
+**UI** the Module 6 selection panel (finding F31): **Season** (radio buttons, one) · **Sample** (tick boxes, one or
+both) · **Crop(s)** in their own box (4-digit crop codes as tick boxes, 3 columns, scrolls after 3 rows; no *Select
+All* / *Clear All*) · **Submit** · *Open estimates folder*. The first season is selected when the page opens (no
+sample, no crop). **Ticking a crop code (not cotton) leaves only the codes of the same 2-digit `CROP_CD` in the box —
+not ticked, the user ticks the ones wanted; unticking every box shows all codes again** (finding F32). Cotton:
+ticking a cotton code ticks all cotton codes and hides the rest (see *Cotton* below); leaving cotton unticks the
+samples cotton had ticked. Status / warnings and the result line sit at the bottom next to *Information
 Accompanying ⟶*. The pages follow the Access screens in the same order, each tab with a **NEXT** button
 (tabs stay disabled until their step is reached; editing the area sheet afterwards disables the report tabs
 until NEXT is pressed again):
@@ -603,7 +703,10 @@ that were appended twice or edited in the accdb after the estimate).
 
 #### 7.2 Information Accompanying — `info.py`, `page_info.py`
 
-**UI** Season · Sample(s) · Crop (2-digit, with its CROP_NM and 4-digit codes) · **Submit**, then the form
+**UI** the Module 6 selection panel: **Season** (radio buttons) · **Sample** (tick boxes, one or both) · **Crop** in its
+own box (2-digit crops with CROP_NM and their 4-digit codes, radio buttons — one crop, as the form is per crop) ·
+**Submit** (a season, a sample and a crop are required; the first season is selected when the page opens). The page
+description starts with **"Not for Cotton"** (cotton runs as a whole from 7.1). Then the form
 **exactly as its print `test-data/04_estimate/IA.pdf`** on one scrolling page — the same boxes, captions, colours
 and places (`info.layout()` → `core.cells.Form`, 52 equal columns × 32 rows, drawn by `FormSheet`): title;
 left YIELD ESTIMATE … FOR YEAR, STATE / CROP, SEASON / SAMPLE, PREPARED BY, DETAILS ON YIELD RATE KG/H with the
@@ -655,7 +758,9 @@ The sheet *IA* — the complete form, merged cells, A4 landscape, **Fit Sheet on
 
 #### 7.3 T-test — `ttest.py`, `ttest_sheets.py`, `page_ttest.py`
 
-**UI** Season · Crop (2-digit) · **Submit**. Tabs *T-test Central · T-test State · T-test Pooled*, each drawn
+**UI** the Module 6 selection panel without Sample: **Season** (radio buttons) · **Crop** (2-digit, radio buttons —
+one) · **Submit**; the first season selected when the page opens; the description starts with **"Not for
+Cotton"**. Tabs *T-test Central · T-test State · T-test Pooled*, each drawn
 exactly as its sheet of the T-test workbooks in `test-data/04_estimate/T-test and Confidential` (a `Form`, columns
 A–M with the sheets' widths, drawn by `FormSheet`, written to Excel with merged cells); *Confidential Sheet ⟶*.
 
@@ -694,7 +799,9 @@ ANALYSED, FOLD, T_PREV, SIG_PREV, T_CES, SIG_CES (, T_CS, SIG_CS)`; the 7.2 colu
 
 #### 7.4 Confidential Sheet — `confidential.py`, `page_confidential.py`
 
-**UI** Season · Crop (2-digit) · **Generate Confidential Sheet** (enabled only when 7.3 has saved estimates
+**UI** the Module 6 selection panel without Sample: **Season** (radio buttons) · **Crop** (2-digit, radio buttons —
+one), the first season selected when the page opens (description starts with **"Not for Cotton"**) ·
+**Generate Confidential Sheet** (enabled only when 7.3 has saved estimates
 (YIELD) in `All_Crops.csv` for the crop) · *Open estimates folder*, then the sheet **exactly as conf('P) of
 `double-fold T-test/02 State.xlsx`** (`confidential.layout` → `Form` at the sheet's own cell addresses: column A
 the margin, rows 1–2 empty, the form in B3:W29; the sheet's column widths and row heights (default 24 pt), font
@@ -785,16 +892,55 @@ Information Accompanying ✎ · T-test · Confidential ✎*, each with NEXT.
 - `All_Crops.csv`: the row **SAMPLE_CODE 4, SAMPLE Combined** (ID `33_2025-26_1_4_12`) with the estimate, T-test,
   IA_<count>, dates, prepared by, remarks, METHOD, PICKING, GINNING_RATIO.
 
-### Module 8 — Aggregation  `m08_aggregation/`  *(specification incomplete)*
+### Module 8 — RC7 Preparation  `m08_rc7/`
 
-The brief currently copies Module 6's text ("Validate Schedules … executes module 6"). Proposed
-scope: combine Module 7 estimates (Central + State samples, seasons, districts → state) using
-area weights. **Needed**: purpose, inputs, outputs.
+**Purpose** Prepare the RC7 of a season: the imported Sch20RC7 with NEXP, NEXNR and CONFAC filled in, then cleaned
+with the owner's RC7 cleaning script (`test-data/11_RC7_Cleaning_Script/01_RC_Cleaning_Script.py`).
+
+**UI** the Module 6 selection panel, Season card only (radio buttons, `SEASONCODE · SEASONNAME`; **the first season
+is selected when the page opens**) + tile **Generate RC7** + *Open folder*. Below: a status line (files saved +
+warnings) and tabs **Crop summary** (per sample and crop: NEXP, RECEIVED, NEXNR, CONFAC and the estimate it came
+from) and **Central RC7 (n)** / **State RC7 (n)** (the saved tables; they scroll inside the tab). Changing the season
+clears the result.
+
+**Input** `a01_MasterList_db/<State>/ML_<Year>.csv`, `a02_imported_Schedules/<State>/<Year>/Sch20RC7.csv` (the
+imported one, as the brief says, not the Module 6 validated copy) and
+`a07_Estimates/<State>/<Year>/<Season Name>/All_Est_Values.csv`.
+
+**Process** (`service.generate`), on the Sch20RC7 rows of the selected season (`SESON`), for each sample `ST` and
+crop `CROP`:
+1. `NEXP` (every row) = Master List rows of the season, sample (`SAMPLE` = ST) and crop (`CROP_CD` = CROP);
+2. `rcvd` = Sch20RC7 rows of the season, sample and crop;
+3. `NEXNR` (every row) = NEXP − rcvd;
+4. `CONFAC` (each row) = 10000 × Driage Ratio × Conversion Factor × Recovery Ratio of the row's estimate in
+   All_Est_Values.csv — **Ginning Ratio in place of the Driage Ratio for cotton** (CROP_NM with COTTON or a
+   GINNING_RATIO). A blank Conversion Factor / Recovery Ratio counts as 1 (cotton rows leave them blank); a blank
+   driage / ginning ratio, or no estimate, leaves CONFAC blank (warning). The row's estimate
+   (`service.find_estimate`): same season; SAMPLES lists ST or is 4 (Combined, cotton); CROPCODES lists the row's
+   4-digit CROPCODE, else the same 2-digit crop; preferred: crop code listed, sample listed, fewest samples, latest
+   UPDATED_ON. Rounded to 4 decimals (e.g. 10000 × 0.93 = 9300).
+5. `cleaning.clean_rc7(rows, state_cd, season_cd, st_cd, year)` — the script's rules, ported unchanged (verified
+   identical on the 1,887 Tamil Nadu rows, all four season × sample runs): drop duplicates, all numeric, keep STAT
+   = state, SESON = season, ST = sample; `YR` = 2026 for 2025-26 (as Module 2 stores it); CROP 55 → 12, 57 → 56,
+   52 → 14; the REJ, RSV, REXML, CFC, RCSSN, EQS*, QTYG / QTYP, E13, E14, AFFECT, NIRR / IRR, COD* / QT*, FERTC
+   rules; every "lost" column blank when STAGIN = 3.
+
+The crop counted in steps 1 – 3 is the **cleaned** CROP: the script's merge (55 → 12, 57 → 56, 52 → 14) is applied
+to RC7 CROP and Master List CROP_CD first, so a merged crop (cotton A + B) gets one NEXP for all its rows (F34).
+
+**Output** `artifacts/a08_RC7/<State>/<YYYY-YY>/<Season Name>_RC7.csv` — e.g. `KHARIF_RC7.csv`: **one file per
+season with the Central rows, then the State rows** (owner, 2026-12-01; each sample is cleaned separately, as the
+script cleans one ST at a time, and the results are stacked; the screen still shows one tab per sample). Columns = the
+Sch20RC7 layout (`RC … AFFECT` with NEXP, NEXNR, CONFAC filled), **without `EXPTID` and `SRL`** (owner, 2026-12-01;
+both still shown in the on-screen tabs) and without the app's `CROPCODE, UID, TIMESTAMP`;
+values written as text, whole numbers without `.0`, blanks for the script's NaN / None.
+
+**Errors** no Master List; season not in the Master List; no Sch20RC7 imported, or none for the season.
 
 ### Module 9 — reserved
 
-The workspace lists "modules 2 to 9", but Module 9 is not defined. Modules 8 and 9 are registered
-with `placeholder_page.py` so the left pane matches the brief; the owner will provide their details.
+The workspace lists "modules 2 to 9", but Module 9 is not defined. It is registered with `placeholder_page.py` so
+the left pane matches the brief; the owner will provide its details.
 
 ---
 
@@ -844,7 +990,7 @@ design; **items marked ❓ need the owner's confirmation**.
 | F18 | `crop_info.csv` covers only Tamil Nadu (seasons 1, 4); Puducherry and other states have no rows. | Missing crop → blank `CROP_NM` + warning; `above_max` skipped. |
 | F10 | M3 says "keep UID from left and all columns from right" but M3/M4 need ML columns (`RONAME`, `SELORDER`…). | Keep all ML columns + RC7 columns. |
 | F11 | M6 asks to "add rows" to `validated/`. | Rebuilt per run so a schedule that later fails does not stay "validated". |
-| F12 ❓ | Module 8 text copied from Module 6, Module 9 undefined (Module 7 specified 2026-11-29). | Placeholders + proposals in §6. |
+| F12 ❓ | Module 8 text copied from Module 6, Module 9 undefined (Module 7 specified 2026-11-29). | Placeholders + proposals in §6. **Module 8 specified 2026-12-01 (RC7 Preparation, F34)**; Module 9 still open. |
 | E1 | Access counts a village only when its O/S (`01`–`30`) has 1 or 2 experiments and takes the O/S within the district, so in a combined selection O/S 01 of different samples / crop codes is one village. | **Exactly as Access** (owner: "calculations exactly same", 2026-11-29); the earlier key (sample + crop code + O/S) is dropped. In a combined C+S selection, villages with 3–4 experiments are therefore not counted, as in Access. |
 | E2 | The estimate chain's `central harvest` keeps rejected schedules (only the unused `central + state harvest` drops them). | **As Access**: harvested = validated and `STAGIN 1`; REJ is only counted (Rejected). |
 | E3 | Brief: 7.1/7.2 input is the validated Sch20RC7, but missed / lost / rejected schedules never pass validation. | Receipt status (planned, missed, lost, rejected, NR) from the imported Sch20RC7; experiment values only from the validated one; harvested-but-not-validated schedules are reported and left out. |
@@ -871,6 +1017,17 @@ design; **items marked ❓ need the owner's confirmation**.
 | F21 | Block 9.1 `AFF` can hold several codes (`3,4`, `4,9`); RC7 `AFFECT` holds the first one. | `AFFECT` = first code; AFF rules look at all codes. |
 | F22 | RC7 `QTYG` has float noise (`6.175000000000001` vs WEIGHT `6.175`). | Numbers compare with a tolerance. |
 | F23 | Real RC7 ≠ block differences exist (e.g. QTYG 10.26 vs WEIGHT 15.26; CROPCON 2 vs CROPCOND 3). | Reported by M6 `rc7_out_of_sync`; fix by editing in M5 (sync rules update RC7). |
+| F24 ❓ | The owner's Master List checks (`test-data/10_ML_checks`) find errors in files that are otherwise usable: Tamil Nadu 28 (district names spelt two ways), Puducherry 60 (RO 332 = Tamil Nadu's RO), and many files have no Hindi columns. | **Report, do not reject** (2026-11-30): all lines go to `Import_ML_errors.csv` per state and to the report window; rows are imported as before. A missing column is one line per file. Rejecting a whole file on these checks would block Puducherry and every file without Hindi names. |
+| F25 | Which village name for `VILL_NM`? Block 1 has `SURVVILL` (surveyed village) and `ORGVILL` (original village when the plot was substituted). | `ORGVILL` if filled, else `SURVVILL` — the village the Master List planned. |
+| F26 ❓ | `VILL_LGD`: the DGCES mapping has no NSO village code, only names; the same name occurs in several sub-districts, and schedule spellings differ (`NALLANAHALLI` vs `NALLANAHALLY`). | LGD code only for a name found **exactly once** in the state + district, else blank (no guessing): Tamil Nadu 618 of 1,879 names (33 %), Puducherry 8 / 30. Better coverage needs the sub-district in the schedule or a village-code list from the owner. |
+| F27 | Module 6 with a Season / Sample / crop selection would, with the old rule (folder rebuilt each run), drop every other schedule from `validated/`. | Only the selection's rows are replaced in `validated/` and `validation_failed.csv`; the rest stays. A run without selection (code / tests) still rebuilds everything. |
+| F28 | The window ran off the screen on other PCs: fixed pixel sizes, a 1080 × 700 minimum, fonts in points growing with Windows scaling while paddings and banners did not. | One scale factor for all sizes + scrolling page holders (§5.2). |
+| F29 | Module 3 files: one file per season holding Central and State (column `SAMPLE`) was hard to use; the owner wants them apart and named by season name. | `<Season Nm>_<Sample>_CR.csv` / `<Season Nm>_<Sample>_CropWise_CR.csv` per season and sample (Season Nm = `SEASONNAME`, the code when blank). Only the season selected on screen is saved when a tile is clicked (owner, 2026-11-30). |
+| F30 | Module 4 files: named after the ticked crops (`Central_NR_03+12.csv`), so the same crop's list sat in several files; empty lists were saved too. | Always one file per crop (`CROP_CD`) and sample — `Central_NR_03_JOWAR.csv` — whatever was ticked; no file for a list without rows (an earlier same-day file of that crop is removed). |
+| F31 | Modules 6 and 7 each had their own Season / Sample / Crop controls (dropdowns, a combobox, pre-selected first season and both samples). | One selection panel (`ui/selection_panel.py`): Season radio buttons; Sample radio buttons (M6) or tick boxes (7.1, 7.2); Crop tick boxes with *Select All* / *Clear All* (M6 2-digit, 7.1 4-digit) or radio buttons (7.2 – 7.4, one crop). **Nothing is selected when a page opens.** M6 now needs at least one crop ticked (it no longer reads "none ticked" as all crops — *Select All* does that); 7.2 keeps one crop (radio buttons) because its form is per crop. M4 keeps its dropdown + crop tick boxes (now with *Select All* / *Clear All*). |
+| F32 | Follow-up to F31 (owner, 2026-11-30): an empty panel on arrival meant a click before anything could run; 7.1's *Select All* ticked crops that cannot be estimated together. | The panel's `select_first()`: **first season selected on arrival** in Modules 3, 4, 6 and 7.1 – 7.4, plus the first sample in Module 6. Modules 3 and 4 use the panel too (M3 Season only; M4 Season + *All seasons* last + Crop(s) with *Select All* / *Clear All*, at least one crop, "none ticked = all crops" removed). 7.1 has no *Select All* / *Clear All*; ticking a non-cotton code shows only its 2-digit crop's codes (not ticked), unticking all shows every code (`selection.cotton_ticks`). 7.2 – 7.4 say "Not for Cotton". |
+| F33 | Owner (2026-11-30): the Master List file name repeated the state already given by its folder (`<State>/MasterList_<State>_<Year>.csv`). | Renamed to **`<State>/ML_<Year>.csv`** — only `config.toml` `[files] masterlist = "ML_{year}.csv"` changes; every reader (`paths.masterlist_file / masterlist_glob / masterlist_year_regex`, `repo.masterlist_years / states_with_masterlist / load_masterlist`, Modules 1 – 7, Home tiles, workspace dropdowns) goes through `core/paths.py`. The state comes from the folder name, so `{state}` is optional in the pattern. Master Lists already imported under the old name must be renamed (done for this installation) or imported again. |
+| F34 | Module 8 brief (2026-12-01): NEXP "Where CROP_CD = CROP", CONFAC "from All_Est_Values.csv", then the cleaning script — which works on one ST, renumbers cotton / sugarcane crops and converts every column to a number. | Counted per **season + sample + crop**, the crop **after** the script's merge (55 → 12, 57 → 56, 52 → 14) so a merged crop has one NEXP; CONFAC from the row's estimate (sample, crop code, else 2-digit crop; Combined cotton row; blank CF / RR = 1); one file per season `<Season Nm>_RC7.csv` with the Central then the State rows (owner, 2026-12-01; first built as one file per sample); the imported Sch20RC7 (not the validated copy); output without CROPCODE / UID / TIMESTAMP, and the saved file also without EXPTID / SRL (owner, 2026-12-01); EXPTID kept as text (a state code below 10 would lose its leading zero); YR = 2026 for 2025-26 as Module 2 stores it. ❓ The script's REJ rule (`.where(STAGIN in 1-3, 0).where(REJ == 0, 0)`) sets REJ to 0 on every row, so the 2 rejected TN schedules become 0 and E13 / E14 never blank for REJ = 1 — ported as written; the commented-out line in the script suggests another intent (owner to confirm). |
 
 ---
 
@@ -879,20 +1036,20 @@ design; **items marked ❓ need the owner's confirmation**.
 | Module | Design | Code | Tests |
 |---|---|---|---|
 | Core (`config.toml`, `paths, years, codes, uid, csv_store, repo, lookups, schedule_rules, report`) | ✅ | ✅ | ✅ |
-| Home page + workspace shell + registry (tkinter) | ✅ | ✅ | smoke-tested |
-| M1 Import Master List | ✅ | ✅ | ✅ + all sample files |
-| M2 Import Schedules (mdb) | ✅ | ✅ | sample `.mdb` |
+| Home page + workspace shell + registry (tkinter); screen-size scaling + scrolling pages (§5.2) | ✅ | ✅ | smoke-tested; screenshots at factor 0.85 / 1.0 / 1.37 |
+| M1 Import Master List (`<State>/ML_<Year>.csv` + Master List checks, `Import_ML_errors.csv`, VILL_NM / VILL_LGD columns) | ✅ | ✅ | ✅ + all sample files |
+| M2 Import Schedules (mdb) + village name / LGD code in the Master List | ✅ | ✅ | ✅ + sample `.mdb` |
 | M2 Import Schedules (Excel) | ⏸ later | stub | — |
-| M3 Control Register | ✅ | ✅ | ✅ |
-| M4 Generate NR (season filter) | ✅ | ✅ | ✅ |
+| M3 Control Register (Season panel; Central / State tables saved per season and sample) | ✅ | ✅ | ✅ |
+| M4 Generate NR (season and crop filters; one file per crop and sample, none when empty) | ✅ | ✅ | ✅ |
 | M5 View / Edit / Export | ✅ | ✅ | ✅ |
-| M6 Validate Schedules | ✅ | ✅ | ✅ |
+| M6 Validate Schedules (selection panel: season / sample / crops) | ✅ | ✅ | ✅ |
 | M7 Crop Estimates — 7.1 Prepare Estimate | ✅ | ✅ | ✅ + Access final tables 151/151, district figures 86/101 |
 | M7 — 7.2 Information Accompanying · 7.3 T-test · 7.4 Confidential Sheet | ✅ | ✅ | ✅ (T-test sheets = workbook numbers and layout, single- and double-fold; 7.2 form and sheet laid out as IA.pdf; conf('P) formulas and layout; one workbook per crop; All_Crops.csv round trip) |
 | M7 — cotton (all of Module 7 from 7.1, 2- / 4-picking) | ✅ | ✅ | ✅ (every statistic of the reference workbook's sheet Cotton and the counts of info(p); flow test with files) |
 | M7 — Kerala whole-year crops | ⏸ later (brief) | refused with a message | — |
 | Launcher — double-click start on any PC / folder (`Krishi-Soft.cmd`, `tools/launch.ps1`) | ✅ | ✅ | ✅ tested in a moved folder with spaces / parentheses, a half-deleted environment, a deep path, the real folder |
-| M8 Aggregation | 🟡 awaiting spec | placeholder page | — |
+| M8 RC7 Preparation (NEXP / NEXNR / CONFAC + RC7 cleaning script, `<Season>_RC7.csv`) | ✅ | ✅ | ✅ cleaning = script on all TN rows |
 | M9 | ⬜ awaiting spec | placeholder page | — |
 
 **Next**: Modules 8–9 when the owner provides their details; Module 7 for Kerala whole-year crops; Excel
@@ -942,8 +1099,11 @@ claude --resume <session id>                # python tools\claude_sessions.py li
 A session file is the full conversation (including account details); the repository is public on GitHub.
 
 ```powershell
-pytest                               # 39 tests, ~15 s
+pytest                               # 52 tests, ~16 s
 ```
+
+Once per installation (or when the owner's DGCES mapping changes): `python tools\make_lgd_villages.py` writes
+`artifacts/a00_common_db/lgd_villages.csv.gz` (kept in git) for Module 2's village LGD codes.
 
 Workflow: put Master List workbooks in `Import_MasterList/` → Home → *Import Master List* →
 pick Year → click a state → put `.mdb` files in `Import_Schedules/` → Module 2 → Modules 3–6.

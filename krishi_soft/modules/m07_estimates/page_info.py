@@ -11,10 +11,12 @@ from krishi_soft.modules.m07_estimates.page_common import GROUP, Picker, set_ctx
 from krishi_soft.ui.components import open_folder, show_error, tile_button
 from krishi_soft.ui.form_grid import FormSheet, ScrollFrame
 from krishi_soft.ui.page_base import ModulePage
+from krishi_soft.ui.scaling import px
 
 class InformationPage(ModulePage):
     title = "Module 7.2 — Information Accompanying"
-    subtitle = ("The Information Accompanying form of ESTIMATE.accdb (as IA.pdf): current year calculated; the green "
+    subtitle = ("Not for Cotton (cotton runs as a whole from 7.1).  "
+                "The Information Accompanying form of ESTIMATE.accdb (as IA.pdf): current year calculated; the green "
                 "boxes are filled from the saved files and can always be edited.")
 
     def __init__(self, master, app):
@@ -32,8 +34,8 @@ class InformationPage(ModulePage):
         tile_button(acts, "Submit", self._submit, small=True).pack(anchor="w", fill="x")
         self.open_btn = ttk.Button(acts, text="Open estimates folder", state="disabled", command=self._open_folder)
         self.open_btn.pack(anchor="w", pady=(6, 0), fill="x")
-        self.status = ttk.Label(top, style="Sub.TLabel", justify="left", wraplength=560)
-        self.status.pack(side="left", fill="both", padx=(14, 0))
+        self.status = ttk.Label(self, style="Sub.TLabel", justify="left", wraplength=px(1100))
+        self.status.pack(anchor="w", fill="x", pady=(8, 0))             # below the selection panel
 
         bottom = ttk.Frame(self)
         bottom.pack(side="bottom", fill="x", pady=(6, 0))
@@ -69,8 +71,8 @@ class InformationPage(ModulePage):
     # ---------------------------------------------------------------- Submit
     def _submit(self) -> None:
         (season, season_name), crop_cd, samples = self.picker.season(), self.picker.crop_cd(), self.picker.samples()
-        if not crop_cd:
-            show_error("Information Accompanying", ValueError("Select a crop"))
+        if not season or not samples or not crop_cd:
+            show_error("Information Accompanying", ValueError("Select a season, at least one sample and a crop"))
             return
         state, year = self.state, self.year
 

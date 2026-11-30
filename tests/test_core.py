@@ -36,8 +36,8 @@ def test_uids_match_between_master_list_and_rc7():
 
 def test_paths_come_from_config(sandbox):
     assert paths.masterlist_file("Tamil Nadu", "2025-26") == (
-        sandbox / "artifacts" / "a01_MasterList_db" / "Tamil Nadu" / "MasterList_Tamil Nadu_2025-26.csv")
-    assert paths.masterlist_year_regex().match("MasterList_Tamil Nadu_2025-26.csv").group("year") == "2025-26"
+        sandbox / "artifacts" / "a01_MasterList_db" / "Tamil Nadu" / "ML_2025-26.csv")
+    assert paths.masterlist_year_regex().match("ML_2025-26.csv").group("year") == "2025-26"
 
 
 def test_replace_groups_replaces_all_rows_of_a_uid():
@@ -59,3 +59,71 @@ def test_field_sync_rules():
           "QTYP": "6175", "CROPCOND": "3", "CROPCON": "3", "AFF": "3,4", "AFFECT": "3"}
     assert out_of_sync(ok, "33") == []
     assert [f for f, _ in out_of_sync({**ok, "QTYG": "5"}, "33")] == ["QTYG"]
+
+
+def test_ui_scale_factor():
+    import tkinter as tk
+    from krishi_soft.ui import scaling
+    try:
+        root = tk.Tk()
+    except tk.TclError:
+        import pytest
+        pytest.skip("no display")
+    root.withdraw()
+    try:
+        assert scaling.setup(root, force=1.5) == 1.5
+        assert (scaling.px(10), scaling.pad((4, 6)), scaling.px(-2)) == (15, (6, 9), -3)
+        assert abs(float(root.tk.call("tk", "scaling")) - 2.0) < 0.01           # 1.5 x 96 dpi / 72
+        f = scaling.setup(root)
+        assert 0.5 < f <= 4
+    finally:
+        scaling.setup(root, force=1.0)
+        root.destroy()
+
+
+def test_selection_panel_select_all_clear_all_and_one_choice():
+    import tkinter as tk
+    from krishi_soft.ui.selection_panel import MANY, ONE, SelectionPanel
+    try:
+        root = tk.Tk()
+    except tk.TclError:
+        import pytest
+        pytest.skip("no display")
+    root.withdraw()
+    try:
+        changes = []
+        panel = SelectionPanel(root, samples=MANY, crops=MANY, on_change=lambda: changes.append(1),
+                               on_season=lambda: panel.set_crops([("03", "03 - JOWAR"), ("14", "14 - SUGARCANE")]))
+        panel.set_seasons([("1", "1 · KHARIF"), ("4", "4 · RABI")])
+        panel.set_samples([("1", "Central"), ("2", "State")])
+        assert (panel.season(), panel.samples(), panel.crops()) == ("", [], [])        # nothing selected
+        panel.season_grid.buttons["4"].invoke()                                         # one season (radio)
+        assert panel.season() == "4" and changes
+        grid = panel.crop_grid
+        assert grid.none_var.get() and not grid.all_var.get()
+        grid.bulk_buttons[0].invoke()                                                   # Select All
+        assert panel.crops() == ["03", "14"] and grid.all_var.get() and not grid.none_var.get()
+        grid.buttons["03"].invoke()                                                     # untick one
+        assert panel.crops() == ["14"] and not grid.all_var.get()
+        grid.bulk_buttons[1].invoke()                                                   # Clear All
+        assert panel.crops() == [] and grid.none_var.get()
+
+        panel.set_seasons([("1", "1 · KHARIF"), ("4", "4 · RABI")])
+        panel.set_samples([("1", "Central"), ("2", "State")])
+        panel.select_first(sample=True)                                                 # arrival: first ones
+        assert (panel.season(), panel.samples(), panel.crops()) == ("1", ["1"], [])
+        assert list(panel.crop_grid.buttons) == ["03", "14"]                            # season's crops loaded
+
+        bare = SelectionPanel(root, samples=None, crops=None)                           # Module 3: Season only
+        assert bare.crop_grid is None and bare.crops() == []
+        plain = SelectionPanel(root, samples=None, crops=MANY, bulk=False)              # 7.1: no Select All
+        assert not plain.crop_grid.bulk_buttons
+
+        one = SelectionPanel(root, samples=None, crops=ONE)
+        assert one.sample_grid is None and not one.crop_grid.bulk_buttons
+        one.set_crops([("03", "JOWAR"), ("14", "SUGARCANE")])
+        one.crop_grid.buttons["03"].invoke()
+        one.crop_grid.buttons["14"].invoke()
+        assert one.crops() == ["14"] and one.crop() == "14"                             # radio: one only
+    finally:
+        root.destroy()

@@ -76,12 +76,12 @@ def test_composite_factor_and_lower_se_method():
 
 
 def test_cotton_tick_rules():
-    codes = ["0311", "0312", "1211", "1212", "5511", "5512"]
+    codes = ["0311", "0312", "0511", "1211", "1212", "5511", "5512"]
     cot = {"1211", "1212", "5511", "5512"}
     tick, show = selection.cotton_ticks(set(), {"5512"}, cot, codes)                # one cotton code -> all
     assert tick == cot and show == ["1211", "1212", "5511", "5512"]
     assert selection.cotton_ticks(cot, cot - {"1211"}, cot, codes) == (set(), None)  # one unticked -> none, all back
-    assert selection.cotton_ticks(set(), {"0311"}, cot, codes) == ({"0311"}, ["0311", "0312"])   # other crop
+    assert selection.cotton_ticks(set(), {"0311"}, cot, codes) == ({"0311"}, ["0311", "0312"])   # its CROP_CD only
     assert selection.cotton_ticks({"0311"}, set(), cot, codes) == (set(), None)
     assert selection.is_cotton("COTTON_A") and not selection.is_cotton("JOWAR")
 

@@ -47,6 +47,11 @@ def crop_info_file() -> Path:
     return _art("common_db") / _s().files["crop_info"]
 
 
+def lgd_villages_file() -> Path:
+    """Village LGD look-up (gzip CSV) used by Module 2 for VILL_LGD."""
+    return _art("common_db") / _s().files["lgd_villages"]
+
+
 def district_info_file() -> Path:
     return _art("common_db") / _s().files["district_info"]
 
@@ -65,13 +70,19 @@ def masterlist_file(state: str, year: str) -> Path:
     return masterlist_root() / safe_name(state) / name
 
 
+def ml_errors_file(state: str | None = None) -> Path:
+    """Import_ML_errors.csv next to the state's Master Lists (no state: in the Master List folder itself)."""
+    root = masterlist_root()
+    return (root / safe_name(state) if state else root) / _s().files["ml_errors"]
+
+
 def masterlist_glob() -> str:
     """Glob (relative to masterlist_root) matching every master list file."""
     return "*/" + _s().files["masterlist"].format(state="*", year="*")
 
 
 def masterlist_year_regex() -> re.Pattern:
-    """Regex with groups 'state' and 'year' matching a master list file name."""
+    """Regex with the group 'year' (and 'state' when the name has {state}) matching a master list file name."""
     pat = re.escape(_s().files["masterlist"])
     pat = pat.replace(re.escape("{state}"), r"(?P<state>.+)").replace(re.escape("{year}"),
                                                                        r"(?P<year>\d{4}-\d{2})")
@@ -84,6 +95,14 @@ def schedules_dir(state: str, year: str) -> Path:
 
 
 # ---------------------------------------------------------------- a03 control register
+def control_register_summary_file(state: str, year: str, view: str, season: str, sample: str) -> Path:
+    """Module 3 table of one season (its name) and sample (Central / State): view 'ro' (Control Register, CR) or
+    'crop' (Crop-Wise CR)."""
+    key = "cr_crop" if view == "crop" else "cr_ro"
+    return control_register_file(state, year).parent / _s().files[key].format(season=safe_name(season),
+                                                                             sample=safe_name(sample))
+
+
 def control_register_file(state: str, year: str) -> Path:
     return _art("control_register") / safe_name(state) / year / _s().files["control_register"]
 
@@ -95,12 +114,13 @@ def nr_dir(state: str, year: str, day: date, season: str | None = None) -> Path:
     return d / _s().files["nr_season_dir"].format(season=safe_name(season)) if season else d
 
 
-def central_nr_file(state: str, year: str, day: date, season: str | None = None) -> Path:
-    return nr_dir(state, year, day, season) / _s().files["central_nr"]
+def central_nr_file(state: str, year: str, day: date, season: str | None, crop: str) -> Path:
+    """The Central NR list of one crop (crop: '03_JOWAR', CROP_CD + CROP_NM)."""
+    return nr_dir(state, year, day, season) / _s().files["central_nr"].format(crop=safe_name(crop))
 
 
-def state_nr_file(state: str, year: str, day: date, season: str | None = None) -> Path:
-    return nr_dir(state, year, day, season) / _s().files["state_nr"]
+def state_nr_file(state: str, year: str, day: date, season: str | None, crop: str) -> Path:
+    return nr_dir(state, year, day, season) / _s().files["state_nr"].format(crop=safe_name(crop))
 
 
 # ---------------------------------------------------------------- a05 schedule print / edits
@@ -170,6 +190,17 @@ def crop_pdf_file(state: str, year: str, season_name: str, crop_cd: str, crop_nm
 
 def all_crops_file(state: str, year: str, season_name: str) -> Path:
     return estimates_dir(state, year, season_name) / _s().files["all_crops"]
+
+
+# ---------------------------------------------------------------- a08 RC7
+def rc7_dir(state: str, year: str) -> Path:
+    """artifacts/a08_RC7/<State>/<Year>/"""
+    return _art("rc7") / safe_name(state) / year
+
+
+def rc7_file(state: str, year: str, season_name: str) -> Path:
+    """Module 8: <Season Name>_RC7.csv (Central and State rows of the season)."""
+    return rc7_dir(state, year) / _s().files["rc7_out"].format(season=safe_name(season_name))
 
 
 # ---------------------------------------------------------------- run reports

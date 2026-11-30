@@ -1,14 +1,17 @@
-"""Module 3 page: Season dropdown + tiles 'Generate Control Register' (by RO) and
-'Crop-Wise Control Register' (by crop) + Central and State tables for the selected season."""
+"""Module 3 page: Season radio buttons (the Module 6 panel; first season selected on arrival) + tiles 'Control Register (CR)' (by RO) and 'Crop-Wise CR' (by crop) + Central
+and State tables for the selected season; each tile also saves <Season Nm>_<Sample>_CR.csv /
+<Season Nm>_<Sample>_CropWise_CR.csv for the selected season only."""
 from __future__ import annotations
 
 from tkinter import ttk
 
 from krishi_soft.core import paths
 from krishi_soft.modules.m03_control_register import service
-from krishi_soft.ui.components import card, open_folder, show_error, tile_button
+from krishi_soft.ui.components import open_folder, show_error, tile_button
+from krishi_soft.ui.selection_panel import SelectionPanel
 from krishi_soft.ui.page_base import ModulePage
 from krishi_soft.ui.table import DataFrameTable
+from krishi_soft.ui.scaling import px
 
 RO_VIEW, CROP_VIEW = "ro", "crop"
 
@@ -29,21 +32,19 @@ class ControlRegisterPage(ModulePage):
         super().__init__(master, app)
         self.cr: service.ControlRegister | None = None
         self.view = RO_VIEW
-        self.season_codes: dict[str, str] = {}          # dropdown label -> SEASONCODE
+        self.season_labels: dict[str, str] = {}         # SEASONCODE -> "1 · KHARIF"
 
         bar = ttk.Frame(self)
         bar.pack(anchor="w", fill="x")
-        pick = card(bar, padding=12)
-        pick.pack(side="left", fill="y", padx=(0, 14))
-        ttk.Label(pick, text="Season", style="CardTitle.TLabel").pack(anchor="w")
-        self.season_box = ttk.Combobox(pick, state="readonly", width=20, font=("Segoe UI", 11))
-        self.season_box.pack(anchor="w", pady=(6, 0))
-        self.season_box.bind("<<ComboboxSelected>>", lambda _e: self._show())
-        tile_button(bar, "Generate Control Register", lambda: self._run(RO_VIEW)).pack(side="left")
-        tile_button(bar, "Crop-Wise Control Register", lambda: self._run(CROP_VIEW)).pack(side="left", padx=(12, 0))
+        self.panel = SelectionPanel(bar, samples=None, crops=None, on_change=self._show)
+        self.panel.pack(side="left", fill="y", padx=(0, 14))
+        tile_button(bar, "Control Register (CR)", lambda: self._run(RO_VIEW)).pack(side="left")
+        tile_button(bar, "Crop-Wise CR", lambda: self._run(CROP_VIEW)).pack(side="left", padx=(12, 0))
         self.open_btn = ttk.Button(bar, text="Open folder", state="disabled",
                                    command=lambda: open_folder(paths.control_register_file(self.state, self.year).parent))
         self.open_btn.pack(side="left", padx=12)
+        self.saved_lbl = ttk.Label(self, style="Sub.TLabel", justify="left", wraplength=px(900))
+        self.saved_lbl.pack(anchor="w", pady=(6, 0))
 
         panes = ttk.Panedwindow(self, orient="horizontal")    # Central left, State right; drag to resize
         panes.pack(fill="both", expand=True, pady=(12, 0))
@@ -67,21 +68,21 @@ class ControlRegisterPage(ModulePage):
     def refresh(self) -> None:
         """Year/State changed: reload the seasons of this state and clear the tables."""
         self.cr = None
+        self.saved_lbl.configure(text="")
         self.central.clear()
         self.state_tbl.clear()
         self.open_btn.configure(state="disabled")
         seasons = service.seasons(self.state, self.year) if self.state and self.year else []
-        self.season_codes = {f"{code} · {name}" if name else code: code for code, name in seasons}
-        labels = list(self.season_codes)
-        self.season_box.configure(values=labels, state="readonly" if labels else "disabled")
-        self.season_box.set(labels[0] if labels else "")
+        self.season_labels = {code: f"{code} · {name}" if name else code for code, name in seasons}
+        self.panel.set_seasons(list(self.season_labels.items()))
+        self.panel.select_first()
         self._set_captions()
 
     def _season(self) -> str | None:
-        return self.season_codes.get(self.season_box.get())
+        return self.panel.season() or None
 
     def _set_captions(self) -> None:
-        season = f"Season {self.season_box.get() or '—'}"
+        season = f"Season {self.season_labels.get(self.panel.season(), '—')}"
         by = "by Crop" if self.view == CROP_VIEW else "by Regional Office"
         self.central_lbl.configure(text=f"Central sample (ST = 1), {by}   —   {season}")
         state_by = "by Crop" if self.view == CROP_VIEW else "total"
@@ -108,7 +109,7 @@ class ControlRegisterPage(ModulePage):
             show_error("Control Register", ValueError("No season found in the Master List of this state"))
             return
         self.view = view                         # a tile click always rebuilds (picks up newly imported schedules)
-        state, year = self.state, self.year
+        state, year, season = self.state, self.year, self._season()
 
         def done(cr, err):
             if err:
@@ -117,4 +118,6 @@ class ControlRegisterPage(ModulePage):
             self.cr = cr
             self._show()
             self.open_btn.configure(state="normal")
-        self.app.run_task("Generating Control Register…", lambda _p: service.generate(state, year), done)
+            self.saved_lbl.configure(text=f"Saved {len(cr.saved)} file(s): "
+                                          + ", ".join(p.name for p in cr.saved))
+        self.app.run_task("Generating Control Register…", lambda _p: service.generate(state, year, view, season), done)

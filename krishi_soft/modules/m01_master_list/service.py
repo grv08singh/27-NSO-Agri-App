@@ -8,15 +8,19 @@ from typing import Callable
 import pandas as pd
 
 from krishi_soft.core import lookups, paths, repo
-from krishi_soft.core.codes import clean, crop4, crop_cd, pad
+from krishi_soft.core.codes import clean, crop4, crop_cd, pad, strip_zeros
+from krishi_soft.core.csv_store import write_csv_atomic
 from krishi_soft.core.log import get_logger
 from krishi_soft.core.report import RunReport
 from krishi_soft.core.uid import ML_PARTS, invalid_parts, missing_parts, ml_uid, state_from_exptid
 from krishi_soft.core.years import normalize_label, year_from_filename
+from krishi_soft.modules.m01_master_list import checks
 from krishi_soft.modules.m01_master_list.reader import ML_COLUMNS, read_sheets
 
 DERIVED = ["UID", "CROP_CD", "CROP_NM", "TIMESTAMP"]
-OUT_COLUMNS = ML_COLUMNS + DERIVED
+VILLAGE = ["VILL_NM", "VILL_LGD"]          # filled by Module 2 from the schedules (Block 1) — kept on re-import
+OUT_COLUMNS = ML_COLUMNS + DERIVED + VILLAGE
+ERROR_COLUMNS = ["STATE", "YEAR", "FILE", "SHEET", "ROW", "COLUMN", "VALUE", "PROBLEM", "CHECKED_ON"]
 log = get_logger(__name__)
 
 Progress = Callable[[int, int, str], None]
@@ -67,6 +71,7 @@ def import_master_lists(progress: Progress | None = None) -> RunReport:
         return rep
     root = paths.import_masterlist_dir()
     sheet_rows, frames = [], []
+    checked: set[tuple[str, str]] = set()                     # (STATE code, YEAR) of the files read
     for i, f in enumerate(files, 1):
         rel = str(f.relative_to(root))
         if progress:
@@ -81,7 +86,9 @@ def import_master_lists(progress: Progress | None = None) -> RunReport:
             rep.error(f"cannot read file: {e}", FILE=rel)
             continue
         if not sheets:
-            rep.error("no sheet with a Master List header (YEAR, SEASONCODE, CROPCODE)", FILE=rel)
+            rep.error("no sheet with a Master List header (YEAR, SEASONCODE, CROPCODE)", FILE=rel, YEAR=expected)
+        n_file = len(rep.issues)
+        _check_file(sheets, rel, rep)
         for s in sheets:
             n_err = len(rep.issues)
             d = _prepare_sheet(s, expected, rep, rel)
@@ -94,9 +101,15 @@ def import_master_lists(progress: Progress | None = None) -> RunReport:
         for name in skipped:
             sheet_rows.append({"FILE": rel, "SHEET": name, "ROWS_READ": 0, "ROWS_OK": 0,
                                "ROWS_NOT_IMPORTED": 0, "ISSUES": 0, "NOTE": "no header, skipped"})
+        code = _file_state(sheets)
+        for issue in rep.issues[n_file:]:                    # every problem of this file: its state and year
+            issue.setdefault("STATE_CODE", code)
+            issue.setdefault("YEAR", expected)
+        checked.add((code, expected))
     rep.summary["Sheets read"] = pd.DataFrame(sheet_rows).fillna("")
     good = [d for d in frames if not d.empty]
     if not good:
+        _save_errors(rep, checked, lookups.load_state_info())
         rep.save_issues("masterlist_errors")
         return rep
 
@@ -112,6 +125,7 @@ def import_master_lists(progress: Progress | None = None) -> RunReport:
         for code, g in allrows.groupby("STATE")})
     _update_district_info(allrows, state_info, rep)
     rep.summary["Saved"] = _save(allrows, state_info)
+    _save_errors(rep, checked, state_info)
     rep.save_issues("masterlist_errors")
     log.info("Master List import: %s files, %s rows, %s issues", len(files), len(allrows), len(rep.issues))
     return rep
@@ -163,7 +177,7 @@ def _save(rows: pd.DataFrame, state_info: pd.DataFrame) -> pd.DataFrame:
     now = f"{datetime.now():%Y-%m-%d %H:%M:%S}"
     names = dict(zip(state_info["STATE"], state_info["STATENAME"]))
     out = []
-    compare = [c for c in OUT_COLUMNS if c != "TIMESTAMP"]
+    compare = [c for c in OUT_COLUMNS if c not in ["TIMESTAMP"] + VILLAGE]
     for (code, year), g in rows.groupby(["STATE", "YEAR"]):
         state = names.get(code) or f"State {code}"
         path = paths.masterlist_file(state, year)
@@ -176,6 +190,9 @@ def _save(rows: pd.DataFrame, state_info: pd.DataFrame) -> pd.DataFrame:
             old_ts = dict(zip(old["UID"], old["TIMESTAMP"]))
         sig = new[compare].agg("\x1f".join, axis=1)
         unchanged = [u in old_ts and old_sig.get(u) == s for u, s in zip(new["UID"], sig)]
+        if not old.empty:                                    # village name / LGD come from Module 2: keep them
+            for c in VILLAGE:
+                new[c] = new["UID"].map(dict(zip(old["UID"], old[c]))).fillna("")
         new["TIMESTAMP"] = [old_ts[u] if keep else now for u, keep in zip(new["UID"], unchanged)]
         is_new = [u not in old_ts for u in new["UID"]]
         merged = new if old.empty else pd.concat([old[~old["UID"].isin(set(new["UID"]))], new],
@@ -185,3 +202,58 @@ def _save(rows: pd.DataFrame, state_info: pd.DataFrame) -> pd.DataFrame:
         out.append({"STATE": state, "YEAR": year, "NEW": sum(is_new), "UPDATED": len(new) - sum(unchanged) - sum(is_new),
                     "UNCHANGED": sum(unchanged), "TOTAL_IN_FILE": len(merged), "FILE": str(path)})
     return pd.DataFrame(out)
+
+
+# ---------------------------------------------------------------- Master List checks (Import_ML_errors.csv)
+def _file_state(sheets) -> str:
+    """The STATE code most rows of a file have ('' if none)."""
+    parts = []
+    for s in sheets:                                          # STATE, else the state part of EXPTID (as the import)
+        st = s.data["STATE"] if "STATE" in s.data.columns else pd.Series("", index=s.data.index)
+        ex = s.data["EXPTID"] if "EXPTID" in s.data.columns else pd.Series("", index=s.data.index)
+        parts.append(pd.Series([v if v else state_from_exptid(e) for v, e in zip(st, ex)], dtype=str))
+    codes = pd.concat(parts, ignore_index=True) if parts else pd.Series(dtype=str)
+    codes = codes.map(lambda v: pad(v, 2))
+    codes = codes[codes.str.fullmatch(r"\d{2}")]
+    return codes.mode().iat[0] if len(codes) else ""
+
+
+def _check_file(sheets, rel: str, rep: RunReport) -> None:
+    """The KrishiSoft Master List rules (checks.py) on all sheets of one file; problems -> run report errors."""
+    if not sheets:
+        return
+    df = pd.concat([s.data.assign(_SHEET=s.name, _ROW=s.data.index.astype(str)) for s in sheets],
+                   ignore_index=True)
+    present = set().union(*(s.columns for s in sheets))
+    for i in checks.check_file(df, present):
+        rep.error(i["PROBLEM"], FILE=rel, SHEET=i["SHEET"], ROW=str(i["ROW"]), COLUMN=i["COLUMN"],
+                  VALUE=i["VALUE"])
+
+
+def _save_errors(rep: RunReport, checked: set[tuple[str, str]], state_info) -> list:
+    """Import_ML_errors.csv of every state whose files were read: the errors of this import for those years
+    (rows of other years kept); a file whose state is unknown goes to the Master List folder's own file."""
+    names = dict(zip(state_info["STATE"], state_info["STATENAME"])) if state_info is not None and \
+        len(state_info) else {}
+    now = f"{datetime.now():%Y-%m-%d %H:%M:%S}"
+    rows = [{"STATE": i.get("STATE_CODE", ""), "YEAR": i.get("YEAR") or "", "FILE": i.get("FILE", ""),
+             "SHEET": i.get("SHEET", ""), "ROW": i.get("ROW", ""), "COLUMN": i.get("COLUMN", ""),
+             "VALUE": i.get("VALUE", ""), "PROBLEM": i["ERROR"], "CHECKED_ON": now}
+            for i in rep.issues if i["LEVEL"] == "ERROR"]
+    new = pd.DataFrame(rows, columns=ERROR_COLUMNS)
+    written = []
+    for code in sorted({c for c, _y in checked} | set(new["STATE"])):
+        state = names.get(code, "") if code else ""
+        path = paths.ml_errors_file(state or None)
+        years = {y for c, y in checked if c == code}
+        old = repo.load_cached(path).reindex(columns=ERROR_COLUMNS, fill_value="")
+        old = old[~((old["STATE"] == code) & old["YEAR"].isin(years))]
+        mine = new[new["STATE"] == code]
+        out = pd.concat([old, mine], ignore_index=True) if not old.empty else mine
+        write_csv_atomic(out.reindex(columns=ERROR_COLUMNS), path)
+        written.append(path)
+    if written:
+        rep.messages.append(f"Master List checks: {len(new)} error(s) — saved in "
+                            + ", ".join(str(p) for p in written))
+    return written
+

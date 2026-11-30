@@ -90,8 +90,9 @@ def test_nr_lists(data):
                                                "DISTRICTNAME": "THIRUVALLUR", "SELORDER": "02", "EXPT": "1"}]
     assert list(res.state.columns) == m4.STATE_COLUMNS and len(res.state) == 1
     assert res.state.iloc[0][["CROP_NM", "DISTRICTNAME"]].tolist() == ["SUGARCANE", "THIRUVALLUR"]
-    saved = repo.load_cached(paths.central_nr_file(ST, YR, date(2026, 11, 28)))
+    saved = repo.load_cached(paths.central_nr_file(ST, YR, date(2026, 11, 28), None, "14_SUGARCANE"))
     assert list(saved.columns) == m4.CENTRAL_COLUMNS and saved.at[0, "CROP_NM"] == "SUGARCANE"
+    assert sorted(p.name for p in res.saved) == ["Central_NR_14_SUGARCANE.csv", "State_NR_14_SUGARCANE.csv"]
 
 
 def test_nr_per_season(data):
@@ -106,8 +107,9 @@ def test_nr_per_season(data):
     assert kharif.folder == paths.nr_dir(ST, YR, day, "1") and kharif.folder.name == "Season_1"
     rabi_res = m4.generate(ST, YR, day, season="4")
     assert rabi_res.central.SELORDER.tolist() == ["09"] and rabi_res.state.empty
-    assert paths.central_nr_file(ST, YR, day).exists()                         # all-season file kept
-    assert repo.load_cached(paths.central_nr_file(ST, YR, day, "4")).SELORDER.tolist() == ["09"]
+    assert paths.central_nr_file(ST, YR, day, None, "14_SUGARCANE").exists()    # all-season file kept
+    assert [p.name for p in rabi_res.saved] == ["Central_NR_14.csv"]           # no State rows: no State file
+    assert repo.load_cached(rabi_res.saved[0]).SELORDER.tolist() == ["09"]
 
 
 def test_search_view_edit_export(data):
@@ -172,3 +174,74 @@ def test_rules():
     good = {**base, "NETWEIGHT": "1000", "QTYP": "1000", "WEIGHT": "1", "QTYG": "1", "CROPCOND": "1", "CROPCON": "1"}
     assert run_rules(good, RuleContext(max_weight=500000)) == []
     assert [f for f, _ in run_rules({**good, "AFF": "3,4", "AFFECT": "3"}, RuleContext(None))] == ["CROPCOND/AFF"]
+
+
+def test_control_register_tables_saved_per_season(data):
+    cr = m3.generate(ST, YR, "ro")
+    assert [p.name for p in cr.saved] == ["KHARIF_Central_CR.csv", "KHARIF_State_CR.csv"]
+    ro = repo.load_cached(cr.saved[0])
+    assert list(ro.columns[:2]) == ["ROCODE", "RONAME"] and ro[ro.RONAME == "TOTAL"].Plan.tolist() == ["3"]
+    assert repo.load_cached(cr.saved[1]).SAMPLE.tolist() == ["State"]
+    cols = list(ro.columns)
+    assert cols[cols.index("Harvested") + 1] == "Harvest%" and all(v == m3.harvest_pct(int(h), int(p))
+                                                       for v, h, p in zip(ro["Harvest%"], ro.Harvested, ro.Plan))
+    assert (m3.harvest_pct(2, 3), m3.harvest_pct(587, 640), m3.harvest_pct(0, 0)) == ("66.67", "91.72", "")
+    crop = m3.generate(ST, YR, "crop", "01").saved                             # the season on screen only
+    assert [p.name for p in crop] == ["KHARIF_Central_CropWise_CR.csv", "KHARIF_State_CropWise_CR.csv"]
+    assert m3.generate(ST, YR, "crop", "4").saved == []                          # season not in the Master List
+    assert list(repo.load_cached(crop[1]).columns[:2]) == ["CROPCODE", "CROPNAME"]
+    assert crop[0].parent == paths.control_register_file(ST, YR).parent       # the "Open folder" folder
+
+
+def test_nr_for_chosen_crops(data):
+    ml = repo.load_masterlist(ST, YR)
+    jowar = ml.iloc[[2]].assign(CROPCODE="0311", CROPNAME="JOWAR_UI", CROP_CD="03", CROP_NM="JOWAR",
+                                EXPTID="133010203111")
+    jowar["UID"] = [ml_uid(r) for r in jowar.to_dict("records")]
+    repo.save(pd.concat([ml.assign(CROP_CD="14", CROP_NM="SUGARCANE"), jowar], ignore_index=True),
+              paths.masterlist_file(ST, YR))
+    assert m4.crop_options(ST, YR, "1") == [("03", "JOWAR"), ("14", "SUGARCANE")]
+    day = date(2026, 1, 5)
+    every = m4.generate(ST, YR, day, season="1")
+    only = m4.generate(ST, YR, day, season="1", crops=["03"])
+    assert len(every.central) == 2 and only.central.CROPCODE.tolist() == ["0311"]
+    # one file per crop and sample, whatever was chosen; lists without rows are not saved
+    assert sorted(p.name for p in every.saved) == ["Central_NR_03_JOWAR.csv", "Central_NR_14_SUGARCANE.csv",
+                                                   "State_NR_14_SUGARCANE.csv"]
+    assert [p.name for p in only.saved] == ["Central_NR_03_JOWAR.csv"]
+    assert not paths.state_nr_file(ST, YR, day, "1", "03_JOWAR").exists()
+
+
+def test_validation_of_a_selection_keeps_the_rest(data):
+    full = m6.validate(ST, YR)
+    assert (full.checked, full.passed) == (2, 1)
+    opts = m6.options(ST, YR)
+    assert opts["seasons"] == [("1", "KHARIF")] and opts["samples"] == ["1", "2"]
+    assert opts["crops"]["1"][0][0] == "14"
+    with pytest.raises(ValueError):                                   # nothing of that crop imported
+        m6.validate(ST, YR, m6.Selection("1", "1", ("03",)))
+    with pytest.raises(ValueError):
+        m6.validate(ST, YR, m6.Selection("1", "2"))
+    # the selection is re-checked after its data changed; nothing else is touched
+    res = m6.validate(ST, YR, m6.Selection("1", "1", ("14",)))
+    assert (res.checked, res.passed) == (2, 1)
+    assert len(repo.load_rc7(ST, YR, stage="validated")) == 1
+    assert len(repo.load_cached(paths.validation_failed_file(ST, YR))) == len(full.failed)
+
+
+def test_validation_of_a_selection_leaves_other_seasons(data):
+    m6.validate(ST, YR)
+    vfile = repo.schedule_table_file(ST, YR, "Sch20RC7", stage="validated")
+    other = rc7_row(EXPTID="133010114009", SESON="4").copy()
+    other.update(UID="33_2026_4_1_1400_1_9_1", CROPCODE="1400")
+    repo.save(pd.concat([repo.load_cached(vfile), pd.DataFrame([other])], ignore_index=True), vfile)
+    ffile = paths.validation_failed_file(ST, YR)
+    failed = repo.load_cached(ffile)
+    extra = failed.iloc[[0]].assign(SESON="4", EXPTID="133010114008")
+    repo.save(pd.concat([failed, extra], ignore_index=True), ffile)
+    m6.validate(ST, YR, m6.Selection("1", "1"))
+    assert "33_2026_4_1_1400_1_9_1" in set(repo.load_cached(vfile).UID)          # season 4: still validated
+    after = repo.load_cached(ffile)
+    assert "133010114008" in set(after.EXPTID) and len(after) == len(failed) + 1   # its failure still listed
+    m6.validate(ST, YR)                                                            # a full run starts again
+    assert "33_2026_4_1_1400_1_9_1" not in set(repo.load_cached(vfile).UID)

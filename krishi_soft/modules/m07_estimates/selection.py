@@ -120,15 +120,17 @@ def is_cotton(*names) -> bool:
 
 
 def cotton_ticks(before: set, ticked: set, cotton: set, codes) -> tuple[set, list | None]:
-    """7.1 crop tick boxes with cotton -> (codes to tick, codes to show; None = all).
-    Ticking a cotton code ticks every cotton code and hides the other crops; unticking a cotton code unticks all
-    cotton and shows every crop again; ticking another crop hides the cotton codes; nothing ticked shows all."""
+    """7.1 crop tick boxes -> (codes to tick, codes to show; None = all).
+    Cotton: ticking a cotton code ticks every cotton code and hides the other crops; unticking a cotton code unticks
+    all cotton and shows every crop again. Other crops: ticking a code shows only the codes of its 2-digit crop
+    (CROP_CD), not ticked — the user ticks the ones wanted; nothing ticked shows all (README §8 F32)."""
     if ticked & cotton:
         if (before & cotton) == cotton and (ticked & cotton) != cotton:
             return set(), None
         return set(cotton), [c for c in codes if c in cotton]
     if ticked:
-        return set(ticked), [c for c in codes if c not in cotton]
+        cds = {crop_cd(c) for c in ticked}
+        return set(ticked), [c for c in codes if c not in cotton and crop_cd(c) in cds]
     return set(), None
 
 

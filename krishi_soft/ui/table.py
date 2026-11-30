@@ -8,9 +8,10 @@ from typing import Callable
 
 import pandas as pd
 
+from krishi_soft.ui.scaling import px
 from krishi_soft.ui.theme import FONT, P
 
-MIN_W, MAX_W = 50, 640
+MIN_W, MAX_W = 50, 640          # design pixels (px)
 
 
 class DataFrameTable(ttk.Frame):
@@ -67,13 +68,13 @@ class DataFrameTable(ttk.Frame):
             label = f"({k}) {label}" if numbered else label
             label = f"{label} ✎" if c in self.editable else label
             longest = max([body_f.measure(v) for v in sample[c]], default=0)
-            width = max(head_f.measure(label) + 28, longest + 20)
+            width = max(head_f.measure(label) + px(28), longest + px(20))
             self.tree.heading(c, text=label, command=lambda c=c: self._sort(c))
             if self.fit:
-                tight = max(head_f.measure(label) + 9, longest + 7, 30)
+                tight = max(head_f.measure(label) + px(22), longest + px(12), px(30))   # heading padding 2 x 6 + border
                 self.tree.column(c, width=tight, minwidth=tight, stretch=True)
             else:
-                self.tree.column(c, width=max(MIN_W, min(MAX_W, width)), stretch=False)
+                self.tree.column(c, width=max(px(MIN_W), min(px(MAX_W), width)), stretch=False)
         self.hidden = [c for c in (hidden or []) if c in cols]
         self.tree["displaycolumns"] = [c for c in cols if c not in self.hidden] if self.hidden else "#all"
         for i, row in enumerate(self.df.itertuples(index=False)):

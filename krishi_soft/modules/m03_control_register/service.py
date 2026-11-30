@@ -4,14 +4,14 @@ build_cr_rc7() is also used by Module 4.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import pandas as pd
 
 from krishi_soft.core import paths, repo
 from krishi_soft.core.codes import strip_zeros
 
-MEASURES = ["Plan", "Received", "Harvested", "Missed", "Lost", "Rejected", "NR"]
+MEASURES = ["Plan", "Received", "Harvested", "Harvest%", "Missed", "Lost", "Rejected", "NR"]
 NEEDED_RC7 = ["RC", "STAGIN", "REJ"]
 
 
@@ -37,12 +37,19 @@ def build_cr_rc7(state: str, year: str) -> pd.DataFrame:
     return joined
 
 
+def harvest_pct(harvested: int, plan: int) -> str:
+    """Harvested * 100 / Plan, 2 decimals as text ('91.72'); blank when nothing is planned."""
+    return f"{harvested * 100 / plan:.2f}" if plan else ""
+
+
 def _measures(g: pd.DataFrame) -> dict:
     stagin = g["STAGIN"].map(strip_zeros)
     plan, received = len(g), int((g["RC"].str.strip() != "").sum())
-    return {"Plan": plan, "Received": received, "Harvested": int((stagin == "1").sum()),
+    harvested = int((stagin == "1").sum())
+    return {"Plan": plan, "Received": received, "Harvested": harvested,
             "Missed": int((stagin == "2").sum()), "Lost": int((stagin == "3").sum()),
-            "Rejected": int((g["REJ"].map(strip_zeros) == "1").sum()), "NR": plan - received}
+            "Rejected": int((g["REJ"].map(strip_zeros) == "1").sum()), "NR": plan - received,
+            "Harvest%": harvest_pct(harvested, plan)}
 
 
 def seasons(state: str, year: str) -> list[tuple[str, str]]:
@@ -100,6 +107,7 @@ def crop_summary(joined: pd.DataFrame, sample: str, season: str | None = None) -
 class ControlRegister:
     joined: pd.DataFrame          # all seasons (as saved in CR_RC7.csv)
     file: str
+    saved: list = field(default_factory=list)      # the per-season tables written by save_tables
 
     def central(self, season: str | None = None) -> pd.DataFrame:
         return central_summary(self.joined, season)
@@ -114,7 +122,33 @@ class ControlRegister:
         return crop_summary(self.joined, "2", season)
 
 
-def generate(state: str, year: str) -> ControlRegister:
-    """Build and save CR_RC7.csv (all seasons); summaries are then taken per season."""
+def generate(state: str, year: str, view: str | None = None, season: str | None = None) -> ControlRegister:
+    """Build and save CR_RC7.csv (all seasons); with view 'ro' / 'crop' also the tables of that view for the season
+    selected on screen (save_tables; season None = every season)."""
     joined = build_cr_rc7(state, year)
-    return ControlRegister(joined, str(paths.control_register_file(state, year)))
+    cr = ControlRegister(joined, str(paths.control_register_file(state, year)))
+    if view:
+        cr.saved = save_tables(cr, state, year, view, season)
+    return cr
+
+
+def sample_tables(cr: ControlRegister, view: str, season: str | None) -> list[tuple[str, pd.DataFrame]]:
+    """The screen's two tables of one season: [("Central", ...), ("State", ...)] of the view."""
+    if view == "crop":
+        return [("Central", cr.central_by_crop(season)), ("State", cr.state_by_crop(season))]
+    return [("Central", cr.central(season)), ("State", cr.state(season))]
+
+
+def save_tables(cr: ControlRegister, state: str, year: str, view: str, season: str | None = None) -> list:
+    """For the given season (None: every season), one CSV per sample next to CR_RC7.csv — the tables shown on screen:
+    <Season Nm>_<Sample>_CR.csv (view 'ro') or <Season Nm>_<Sample>_CropWise_CR.csv (view 'crop'), e.g.
+    KHARIF_Central_CR.csv, KHARIF_State_CropWise_CR.csv (README §8 F29)."""
+    out = []
+    for code, name in seasons(state, year):
+        if season and strip_zeros(code) != strip_zeros(season):
+            continue
+        for sample, table in sample_tables(cr, view, code):
+            path = paths.control_register_summary_file(state, year, view, name or code, sample)
+            repo.save(table, path)
+            out.append(path)
+    return out

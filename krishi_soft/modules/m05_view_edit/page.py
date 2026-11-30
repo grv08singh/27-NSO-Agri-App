@@ -46,7 +46,7 @@ class ViewEditPage(ModulePage):
             row=1, column=len(FIELD_LABELS), padx=6, pady=(4, 0))
         self.count_label = ttk.Label(f, style="Sub.TLabel")
         self.count_label.pack(anchor="w", pady=(10, 2))
-        self.list_table = DataFrameTable(f, height=18, on_select=self._on_select)
+        self.list_table = DataFrameTable(f, height=12, on_select=self._on_select)
         self.list_table.pack(fill="both", expand=True)
         self.view_btn = ttk.Button(f, text="View Schedule  ⟶", style="Tile.TButton", state="disabled",
                                    command=self._view)
@@ -100,7 +100,7 @@ class ViewEditPage(ModulePage):
         self.edit_btn.configure(state="normal" if RC7 in sched else "disabled")
         self.uid_label.configure(text=f"UID {self.uid}" + ("" if RC7 in sched else "   (not received)"))
         for t, df in sched.items():
-            tbl = DataFrameTable(self.notebook, height=14, on_change=self._changed)
+            tbl = DataFrameTable(self.notebook, height=10, on_change=self._changed)
             tbl.set_df(df, service.editable_columns(t, df))
             self.notebook.add(tbl, text=BLOCK_TITLES.get(t, t.replace("Sch20", "")))
             self.tables[t] = tbl

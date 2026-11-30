@@ -8,6 +8,7 @@ from krishi_soft.core.paths import import_masterlist_dir, safe_name
 from krishi_soft.modules.m01_master_list import service as m01
 from krishi_soft.ui.components import card, open_folder, report_dialog, show_error, tile_button
 from krishi_soft.ui.theme import FieldBanner
+from krishi_soft.ui.scaling import px
 
 ROWS, COLS = 4, 6
 
@@ -19,7 +20,7 @@ class HomeFrame(ttk.Frame):
         FieldBanner(self, "Krishi-Soft",
                     "Crop Cutting Experiments  ·  Master Lists  ·  Schedules  ·  Validation", height=170).pack(fill="x")
 
-        body = ttk.Frame(self, padding=(24, 18, 24, 12))
+        body = ttk.Frame(self, padding=(px(24), px(18), px(24), px(12)))
         body.pack(fill="both", expand=True)
 
         top = ttk.Frame(body)
@@ -34,7 +35,7 @@ class HomeFrame(ttk.Frame):
         self.year_hint.pack(anchor="w")
 
         import_card = card(top)
-        import_card.pack(side="left", fill="both", expand=True, padx=(16, 0))
+        import_card.pack(side="left", fill="both", expand=True, padx=(px(16), 0))
         ttk.Label(import_card, text="Master List", style="CardTitle.TLabel").pack(anchor="w")
         ttk.Label(import_card, style="CardSub.TLabel",
                   text="Place the state Master List workbooks (file name must contain the year, e.g. 2025-26) "
@@ -42,11 +43,12 @@ class HomeFrame(ttk.Frame):
         row = ttk.Frame(import_card, style="CardInner.TFrame")
         row.pack(anchor="w")
         tile_button(row, "Import Master List", self._import).pack(side="left")
-        ttk.Button(row, text="Open input folder", command=lambda: open_folder(import_masterlist_dir())).pack(
+        ttk.Button(row, text="Open input folder",
+                   command=lambda: open_folder(import_masterlist_dir(), create=True)).pack(
             side="left", padx=12)
 
         head = ttk.Frame(body)
-        head.pack(fill="x", pady=(20, 6))
+        head.pack(fill="x", pady=(px(20), px(6)))
         ttk.Label(head, text="Select a State", style="Section.TLabel").pack(side="left")
         self.grid_hint = ttk.Label(head, style="Sub.TLabel")
         self.grid_hint.pack(side="left", padx=12)
@@ -60,7 +62,7 @@ class HomeFrame(ttk.Frame):
         self.tiles: list[ttk.Button] = []
         for i in range(ROWS * COLS):
             b = ttk.Button(self.grid_frame, style="State.TButton", state="disabled")
-            b.grid(row=i // COLS, column=i % COLS, sticky="nsew", padx=5, pady=5)
+            b.grid(row=i // COLS, column=i % COLS, sticky="nsew", padx=px(5), pady=px(5))
             self.tiles.append(b)
         self.refresh()
 

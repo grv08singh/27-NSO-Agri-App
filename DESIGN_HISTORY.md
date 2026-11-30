@@ -747,3 +747,225 @@ failed with an in-project `.venv` → fixed by the external environment (35 s), 
 others need test-data, not copied); python.org installer links (amd64, arm64) answer HTTP 200; the real project
 folder: one double-click (37 s) → Krishi-Soft running. Not tested: the Python download/install branch itself
 (this PC has Python) — the link and the installer options are the documented python.org ones.
+
+## 2026-11-30 — Modules 1, 2, 3, 4, 6 additions and a UI that fits every screen
+
+**Asked** (owner): M1 — *Open input folder* creates `Import_MasterList` when missing; two columns `VILL_NM`,
+`VILL_LGD` at the end of the Master List CSV, filled by Module 2; apply the checks of `test-data/10_ML_checks`
+during the import and save the errors in `Import_ML_errors.csv`. M2 — *Open input folder* creates
+`Import_Schedules`. M3 — the tables shown by *Generate Control Register* / *Crop-Wise Control Register* were not
+saved: save them as CSV in the *Open folder* folder. M4 — a `Crop_Cd - Crop_Nm` choice (none, one or several
+crops) beside the Season dropdown. M6 — Season (radio), Sample (radio) and crops (tick boxes) before *Validate
+Schedules*. UI — the window ran off the screen on other PCs; it must work alike on every screen size, Windows
+scaling and version.
+
+**Decided**: the Master List checks report but do not reject (F24 — Puducherry and every file without Hindi
+columns would be refused); `VILL_NM` = `ORGVILL` else `SURVVILL` (F25); `VILL_LGD` only for a name found once in
+the state + district (F26, Tamil Nadu 33 % — open question for the owner); M6 replaces only the selection's
+results (F27); one scale factor + scrolling pages (F28, README §5.2).
+
+**Done**:
+- `ui/components.open_folder(path, create=True)` used by Home and Module 2.
+- M1: `checks.py` (port of the owner's rules, all sheets of a file together, exact repeats once, a missing column
+  one line); `service._check_file`, `_save_errors` → `<State>/Import_ML_errors.csv` (state + year lines replaced
+  on re-import; unknown state → Master List root); `VILLAGE` columns at the end of `OUT_COLUMNS`, kept per UID and
+  left out of the change signature; `reader._xlsx_raws` reads `.xlsx` with openpyxl as Excel shows the cells
+  (number formats → leading zeros kept); `Sheet.columns` = header names (missing-column check).
+- M2: `fill_villages(state, year)` after each import (report tab); `tools/make_lgd_villages.py` →
+  `artifacts/a00_common_db/lgd_villages.csv.gz` (gzip, 4 MB, from the DGCES mapping); `paths.lgd_villages_file`.
+- M3: `generate(state, year, view)` → `save_tables` / `view_table`: `Control_Register_<code>_<season>.csv`,
+  `Crop_Wise_Control_Register_<code>_<season>.csv` (all seasons, Central + State in one file with `SAMPLE`);
+  `paths.control_register_summary_file`; names under the tiles.
+- M4: `crop_options`, `for_crops`, `generate(..., crops)`; file names `Central_NR_<codes>.csv`; page `TickGrid`.
+- M6: `Selection`, `options`, `validate(state, year, sel)`, `ignore_errors(..., sel)`; page radios + tick boxes.
+- `TickGrid` moved from `m07_estimates/page_common.py` to `ui/tickgrid.py` (shared; re-exported).
+- UI: `ui/scaling.py` (factor = dpi/96 × fit to 1280 × 720 in the work area, ≥ 0.75; `tk scaling`; `px`, `pad`,
+  `fit_geometry`; dpi awareness with the Windows 7 fallback; `KRISHI_SCALE`), `ui/scroll.py` (`FitScroll`,
+  `install_wheel`; ScrollFrame and TickGrid answer `wheel_scroll` instead of `bind_all`); theme paddings, row
+  height (font line + 8), radio indicator, banner drawing, page header, tables, home, main window through `px`;
+  every module page, Home and the sidebar in a `FitScroll`; report window sized to the screen; module tables ask
+  for fewer rows (they still grow with the window); narrow-table heading margin widened (headings were clipped).
+- config.toml `[files]`: `ml_errors`, `lgd_villages`, `cr_ro`, `cr_crop`. README §2, §2.1, §5, §5.2, Modules 1–4
+  and 6, §8 F24–F28, §9, §10.
+- Tests: 47 (8 new: Master List rules, error file + village columns kept on re-import, village name / LGD fill,
+  CR files per season, NR crops, M6 selection + other seasons kept, scale factor).
+
+**Verification**: sandbox with all sample Master Lists (23 state error files; Tamil Nadu 28, Puducherry 60 lines),
+village fill Tamil Nadu 1,879 names / 618 LGD codes; M3 files for Kharif and Rabi; M4 crops 03 + 12 → 3 rows;
+M6 Kharif · Central · 03 → 79 checked, the full run's 1,731 validated rows and 287 failure lines kept.
+Screenshots of Home and Modules 3, 4, 6, 7.1 at factor 0.85 (1024 × 600), 1.0 (1100 × 650) and 1.37 (150 % on
+1920 × 1080): nothing cut off, scroll bars only where the page is larger than the window. Not tested on a second
+physical PC / Windows 10.
+
+## 2026-11-30 — One Season / Sample / Crop panel (Modules 6, 7.1 – 7.4); CR and NR file names
+
+**What** (owner's request)
+- M3: tiles renamed *Control Register (CR)* and *Crop-Wise CR*; each tile saves, for every season, one file per
+  sample: `<Season Nm>_<Sample>_CR.csv` / `<Season Nm>_<Sample>_CropWise_CR.csv` (README §8 F29).
+- M4: *Select All* / *Clear All* above the crop tick boxes; files always one per crop and sample
+  (`Central_NR_03_JOWAR.csv`), whatever number of crops was ticked; no file for a list without rows (F30).
+- M6: crop box titled *Crop(s)*, the "none ticked = all crops" line removed, *Select All* / *Clear All*; nothing
+  selected when the page opens.
+- 7.1 – 7.4: the Module 6 panel. 7.1 / 7.2: Sample as tick boxes; crops in their own box (7.1 4-digit codes, tick
+  boxes; 7.2 2-digit crops); 7.3 / 7.4: Season and Crop only, crop as radio buttons. Nothing selected on arrival.
+
+**Decisions** (F31)
+- One widget, `ui/selection_panel.SelectionPanel` (cards side by side, as Module 6), built on `TickGrid`, which
+  gained `single=True` (radio buttons, one choice), `bulk=True` (*Select All* ticked while all shown items are
+  ticked, *Clear All* while none is; clicking ticks / clears them) and `min_width`.
+- M6 requires at least one crop: with *Select All* present and nothing pre-selected, "nothing ticked = all crops"
+  would be an invisible rule. `validate()` without a selection still checks everything (code / tests).
+- 7.2 uses radio buttons for the crop (one): its form, ID and All_Crops.csv row are per 2-digit crop. The owner
+  did not say radio for 7.2 explicitly — flagged in the report to the owner.
+- The hand-over between sub-modules (*next* buttons) still pre-selects the previous page's choice; only a plain
+  arrival starts empty. 7.1: leaving cotton unticks the samples cotton had ticked.
+- M4 keeps "none ticked = all crops" (not asked to change) and its Season dropdown.
+- NR crop key = `CROP_CD`, else derived from `CROPCODE`; file name adds `CROP_NM` when known. A crop in scope
+  whose list is now empty has its same-day file removed, so the folder never shows stale NR.
+
+**Files** `ui/selection_panel.py` (new), `ui/tickgrid.py`, `ui/theme.py` (tick image has a transparent gap so the
+label does not touch the box), `m03_control_register/service.py` (`sample_tables`, `save_tables`; `view_table`
+removed) + `page.py`, `m04_nr/service.py` (`_crop_label`, per-crop save, `NRResult.saved`) + `page.py` (buttons
+stacked, folder / file count below the bar), `m06_validation/page.py`, `m07_estimates/page_common.py` (`Picker`
+on the panel), `page_prepare.py` (area-sheet notes wrap, status wrap), `page_info.py`, `page_ttest.py`,
+`page_confidential.py` (status line below the panel), `core/paths.py` (`control_register_summary_file(...,
+sample)`, `central_nr_file` / `state_nr_file(..., crop)`; `_with_crops` removed), `config.toml` (`cr_ro`,
+`cr_crop`, `central_nr`, `state_nr` patterns), README Modules 3, 4, 6, 7 / §2 / §2.1 / §8 F29 – F31 / §9 / §10,
+tests (48: CR per sample, NR per crop + empty lists not saved, panel Select All / Clear All / one choice /
+nothing selected).
+
+**Verification**: sandbox (Tamil Nadu): M3 → `KHARIF_Central_CR.csv`, `KHARIF_State_CR.csv`, `RABI_…`; M4 crops
+03 + 04 → 3 files (no empty State file); every page opens with nothing selected; 7.1 cotton tick → all cotton codes,
+samples locked, *Clear All* → back; 7.1 Submit 0311 · State works; hand-over 7.2 → 7.3 pre-selects. Page widths at
+1280 × 720 (100 %): all pages fit without a horizontal scroll bar; 1366 × 740 likewise.
+
+## 2026-11-30 — Season panel in Modules 3 and 4; first season on arrival; 7.1 crop codes by 2-digit crop
+
+**What** (owner's request)
+- M3: Season as the Module 6 panel (radio buttons), first season selected on arrival.
+- M4: the Module 6 panel — Season (first selected; *All seasons* kept as the last option so the all-season NR is
+  still possible) + **Crop(s)** (title renamed, "none ticked = all crops" removed; *Select All* / *Clear All*).
+- M6: first season and first sample selected on arrival.
+- 7.1: first season on arrival; no *Select All* / *Clear All*; ticking a non-cotton 4-digit code keeps only the codes
+  of the same 2-digit `CROP_CD` (none auto-ticked), unticking all restores every code. Point 4 of the request
+  ("For Cotton Crop, ...") arrived incomplete — the existing cotton rule is kept (one cotton code ticks all cotton
+  codes and hides the others) until the owner completes it.
+- 7.2 – 7.4: first season on arrival; the page description starts with "Not for Cotton".
+
+**Decisions** (README §8 F32)
+- `SelectionPanel`: `crops=None` (Season-only, M3), `bulk=False` (7.1), `season_rows`, `select_first(sample=)`.
+- M4 now requires at least one crop ticked, like M6 (without the hint, "nothing ticked = all crops" would be an
+  invisible rule; *Select All* covers it). The service still treats no crops as all crops (code / tests).
+- 7.1 rule in `selection.cotton_ticks` (pure function, tested); the 2-digit filter hides cotton codes as before.
+
+**Files** `ui/selection_panel.py`, `m03_control_register/page.py`, `m04_nr/page.py`, `m06_validation/page.py`,
+`m07_estimates/page_common.py`, `selection.py`, `page_prepare.py`, `page_info.py`, `page_ttest.py`,
+`page_confidential.py`; tests `test_core.py` (select_first, Season-only and no-bulk panels), `test_m07_cotton.py`
+(2-digit filter); README Modules 3, 4, 6, 7, §8 F32, §9.
+
+**Verification**: 48 tests pass. In the sandbox app (Tamil Nadu) every page opens with season 1 · KHARIF selected
+(M6 also Central); M3 Rabi click re-shows the tables; M4 refuses to run without a crop, *All seasons* lists 21
+crops; 7.1 tick 0311 → only 0311, 0312 shown, nothing else ticked; untick → 18 codes; tick 1211 → all four cotton
+codes, cotton mode. All pages fit 1280 × 720 at 100 % without a horizontal scroll bar.
+
+## 2026-11-30 — Module 3 saves only the selected season
+
+**What / why** (owner): *Control Register (CR)* and *Crop-Wise CR* saved the CSVs of every season; now only the
+season selected on screen (`<Season Nm>_Central_…` and `<Season Nm>_State_…`). `CR_RC7.csv` stays all seasons
+(Module 4 uses it). Switching the season afterwards only re-shows the tables; click a tile to save that season.
+**Files** `m03_control_register/service.py` (`generate(..., season)`, `save_tables(..., season)`; None = every
+season), `page.py` (passes the selected season), tests, README Module 3 + §8 F29.
+
+## 2026-11-30 — Module 3: Harvest% column
+
+**What / why** (owner): a `Harvest%` column = Harvested × 100 / Plan, 2 decimals, for every row (TOTAL included),
+on screen and in the saved CR / Crop-Wise CR files, just after Harvested (owner's follow-up); written as
+text (`91.72`, `50.00`) so the CSV keeps both decimals; blank when Plan is 0.
+**Files** `m03_control_register/service.py` (`MEASURES`, `harvest_pct`, `_measures`), tests, README Module 3.
+
+## 2026-11-30 — Module 1: Master List file renamed to ML_<Year>.csv
+
+**What** (owner's request) The Module 1 output `artifacts/a01_MasterList_db/<State>/MasterList_<State>_<Year>.csv`
+is now `artifacts/a01_MasterList_db/<State>/ML_<Year>.csv`, with every dependency changed.
+
+**Decisions** (README §8 F33)
+- The name lives only in `config.toml` (`[files] masterlist = "ML_{year}.csv"`); all code builds, lists and parses
+  it through `core/paths.py` (`masterlist_file`, `masterlist_glob`, `masterlist_year_regex`), so no module code
+  changed. The state still comes from the folder name; `{state}` stays supported in the pattern but is not used.
+- The 22 Master Lists already imported in `artifacts/` (and the 22 of the scratch sandbox) were renamed to the new
+  name so the Home tiles keep working without a re-import; another installation renames them or imports again.
+
+**Files** `config.toml`, `core/paths.py` (docstring), tests `test_core.py` (expected path / regex),
+`test_m01_master_list.py` (glob from `paths`); README §2 layout, §2.1, Module 1 output, Home tiles, §8 F33, §9.
+
+**Verification**: 48 tests pass; with the real config `repo.masterlist_years()` = `['2025-26']`, 22 states with a
+Master List, Tamil Nadu loads 1,980 rows from `Tamil Nadu/ML_2025-26.csv`.
+
+## 2026-12-01 — Module 8: RC7 Preparation
+
+**What** (owner's brief in `rough_prompt`, Module 8) Season panel (first season selected) + *Generate RC7*. Inputs
+ML_<Year>.csv, the imported Sch20RC7.csv and the season's All_Est_Values.csv. Per crop of Sch20RC7: NEXP = Master
+List rows of the crop, rcvd = Sch20RC7 rows, NEXNR = NEXP − rcvd, CONFAC = 10000 × driage (ginning for cotton) ×
+conversion × recovery ratio; then the RC7 cleaning script
+(`test-data/11_RC7_Cleaning_Script/01_RC_Cleaning_Script.py`).
+
+**Design** (README Module 8, §8 F34)
+- New package `m08_rc7/`: `cleaning.py` (the script's `clean_rc7`, rule for rule, globals as parameters),
+  `service.py` (counts, CONFAC, per-sample cleaning, save), `page.py`; registry entry "8 RC7 Preparation"
+  replaces the Aggregation placeholder.
+- Counts per season + sample + crop; the crop after the script's merge (55 → 12, 57 → 56, 52 → 14), so cotton A + B
+  get one NEXP.
+- CONFAC from the row's estimate: same sample (or the Combined cotton row, SAMPLES 4), its crop code, else its
+  2-digit crop; fewest samples, latest first. All_Est_Values.csv is read with every column (the Module 7 loader
+  keeps only its own columns and dropped GINNING_RATIO). Blank conversion / recovery = 1; blank driage / ginning =
+  CONFAC blank + warning.
+- One file per sample (`[files] rc7_out = "{season}_{sample}_RC7.csv"`, `[artifacts] rc7 = "a08_RC7"`,
+  `paths.rc7_dir / rc7_file`), RC7 layout without the app's CROPCODE / UID / TIMESTAMP.
+- Port deviations: EXPTID stays text; columns the rules read are added blank when missing; integer "lost" columns
+  are made float before blanking (pandas 3 refuses NaN in an int column; pandas 2 upcast silently).
+- Open for the owner: the script's REJ rule sets every REJ to 0 (ported as written).
+
+**UI** Season card · Generate RC7 · Open folder; status (saved files + warnings); tabs Crop summary, Central RC7,
+State RC7 (fixed-size tab frames so the 61-column table scrolls inside the tab, not the page).
+
+**Files** `config.toml`, `core/paths.py`, `modules/m08_rc7/{__init__,cleaning,service,page}.py`,
+`modules/registry.py`, `modules/placeholder_page.py`; tests `tests/test_m08_rc7.py` (4); README §2, §2.1, layout,
+Module 8, §8 F12 / F34, §9, §10.
+
+**Verification**: 52 tests pass. The port equals the original script (run with exec) on all 1,887 Tamil Nadu
+Sch20RC7 rows, seasons 1 and 4 × samples 1 and 2 (632 / 404 / 539 / 312 rows, no differing column). Sandbox app:
+Kharif → KHARIF_Central_RC7.csv (631 rows), KHARIF_State_RC7.csv (398); JOWAR Central NEXP 80, received 79,
+NEXNR 1, CONFAC 4000; cotton (12 + 55) NEXP 70, CONFAC 9900 from the Combined row (ginning 0.99); page fits
+1280 × 720 and 1920 × 1080 without a page scroll bar.
+
+## 2026-12-01 — Module 8: one RC7 file per season
+
+**What** (owner) The screen stays as it is (Crop summary, Central RC7, State RC7 tabs); the saved output is now a
+single `<Season_Name>_RC7.csv` (e.g. `KHARIF_RC7.csv`) holding the Central rows, then the State rows, instead of
+`<Season>_Central_RC7.csv` + `<Season>_State_RC7.csv`.
+
+**How** `config.toml` `rc7_out = "{season}_RC7.csv"`; `paths.rc7_file(state, year, season_name)` (no sample);
+`service.generate` still cleans each ST separately (the script's rule) and saves `pd.concat` of the sample tables
+in sample order; `RC7Result.saved` is one path. Page status: "saved KHARIF_RC7.csv (631 Central + 398 State rows)".
+
+**Files** `config.toml`, `core/paths.py`, `m08_rc7/service.py`, `m08_rc7/page.py`, `tests/test_m08_rc7.py`; README
+§2 layout, §2.1, Module 8 output, §8 F34, §9.
+
+**Verification**: 52 tests pass (file name, Central rows before State rows). Sandbox app: Kharif →
+`KHARIF_RC7.csv`, 1,029 rows (ST 1 × 631, then ST 2 × 398); tabs unchanged; page fits 1280 × 720. Two files of the
+earlier per-sample format (`RABI_Central_RC7.csv`, `RABI_State_RC7.csv`) found in the real `artifacts/a08_RC7`
+from an app run were left in place for the owner.
+
+## 2026-12-01 — Module 8: EXPTID and SRL left out of the saved RC7
+
+**What** (owner) `<Season_Name>_RC7.csv` is saved without the columns `EXPTID` and `SRL`; it now starts with `RC`.
+The on-screen tabs keep both columns (the owner approved the screen as it is).
+
+**How** `service.NOT_SAVED = ["EXPTID", "SRL"]`, dropped only when writing the file (`errors="ignore"`);
+`RC7Result.tables` unchanged. Note: without EXPTID a saved row is identified by STAT, YR, SESON, ST, CROP, DIST,
+VILL, EXPNO.
+
+**Files** `m08_rc7/service.py`, `tests/test_m08_rc7.py`; README Module 8 output, §8 F34.
+
+**Verification**: 52 tests pass (no EXPTID / SRL / UID / CROPCODE in the file, first column RC, EXPTID still in
+the screen table). Sandbox: `KHARIF_RC7.csv` 1,029 rows × 59 columns, first columns RC, ST, YR, SESON, CROP, NEXP.
