@@ -236,25 +236,24 @@ Update:
 	name: Report Tables
 	input data: "artifacts\a08_Generated_RC7\<State Name>\<Year>\<Season_Name>\RC7.csv"
 	
-	process: This module will generate below Tables in a single Excel Workbook.
-	Tables are excel sheets as listed:
+	process: Reverse Engineer below listed sheets and find how they are generating from files "test-data\05_annexures\TAMILNADU(RB)-(D)Bilingual\CY State Details & Capital-N.xlsx" and "test-data\05_annexures\TAMILNADU(RB)-(D)Bilingual\PY State Details & Capital-N .xlsx".
+	sheets to reverse engineer:
 	1) "RC7-Y1" to "RC7-Y13" from file "test-data\05_annexures\TAMILNADU(RB)-(D)Bilingual\1Tables S-1.xlsx"
 	2) "Tab 8", "Tab 9" and "Tab 10" from file "test-data\05_annexures\TAMILNADU(RB)-(D)Bilingual\1Tables 8,9,10-Y.xlsx"
 	3) "Table Y-8(I)", "Table Y-9(I)" and "Table Y-10(I)" from file "test-data\05_annexures\TAMILNADU(RB)-(D)Bilingual\7RC-7 TY-series.xlsx".
 	If any sheet is pasword protected, use password "AAAAABBBBBB^".
-	The data in these sheets flow from the main source files "test-data\05_annexures\TAMILNADU(RB)-(D)Bilingual\CY State Details & Capital-N.xlsx" and "test-data\05_annexures\TAMILNADU(RB)-(D)Bilingual\PY State Details & Capital-N .xlsx".
-	
-	Reverse Engineer all these sheets for the flow of data and generate tables corresponding to every sheet in "Tabels.xlsx".
-	for our module, the raw data is "RC7.csv" generated in sub-module 8.1.
+	Use the same process and sheet layout settings to generate Tables in "Tables.xlsx" from "RC7.csv" generated in sub-module 8.1
 
 	output data: "artifacts\a08_Generated_RC7\<State Name>\<Year>\<Season_Name>\Tables.xlsx"
-
 
 
 
 	***sub-Module 8.3***
 	name: Report Annexures
 	input data: "artifacts\a08_Generated_RC7\<State Name>\<Year>\<Season_Name>\RC7.csv"
+
+	Process: Reverse engineer how sheets "Annex-XIX" to "Annex-XXIV" are getting data from files "test-data\05_annexures\TAMILNADU(RB)-(D)Bilingual\CY State Details & Capital-N.xlsx" and "test-data\05_annexures\TAMILNADU(RB)-(D)Bilingual\PY State Details & Capital-N .xlsx". Use same process and sheet layout settings to generate annexure sheets in "Annexures.xlsx" from "RC7.csv" generated in sub-module 8.1
+
 	output data: "artifacts\a08_Generated_RC7\<State Name>\<Year>\<Season_Name>\Annexures.xlsx"
 	
 
