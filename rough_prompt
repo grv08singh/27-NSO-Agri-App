@@ -215,3 +215,55 @@ ask claude to keep saving the design in README.md for easy understanding of the 
 	Then, apply the cleaning steps in "test-data\11_RC7_Cleaning_Script\01_RC_Cleaning_Script.py" on this data to get output data.
 	
 	output data: save the output at path "artifacts\a08_Generated_RC7\<State Name>\<Year>\<Season_Name>_RC7.csv"
+
+
+
+
+
+
+
+
+Update:
+	**Module 8**
+	name: Status Report Preparation
+	Module 8 consists of 4 sub-modules: 8.1, 8.2, 8.3 and 8.4
+	
+	***sub-Module 8.1***
+	move previously generated module 8 "RC7 Preparation" to this sub-module and change all the dependent code accordingly.
+	save the output at path "artifacts\a08_Generated_RC7\<State Name>\<Year>\<Season_Name>\RC7.csv"
+	
+	***sub-Module 8.2***
+	name: Report Tables
+	input data: "artifacts\a08_Generated_RC7\<State Name>\<Year>\<Season_Name>\RC7.csv"
+	
+	process: This module will generate below Tables in a single Excel Workbook.
+	Tables are excel sheets as listed:
+	1) "RC7-Y1" to "RC7-Y13" from file "test-data\05_annexures\TAMILNADU(RB)-(D)Bilingual\1Tables S-1.xlsx"
+	2) "Tab 8", "Tab 9" and "Tab 10" from file "test-data\05_annexures\TAMILNADU(RB)-(D)Bilingual\1Tables 8,9,10-Y.xlsx"
+	3) "Table Y-8(I)", "Table Y-9(I)" and "Table Y-10(I)" from file "test-data\05_annexures\TAMILNADU(RB)-(D)Bilingual\7RC-7 TY-series.xlsx".
+	If any sheet is pasword protected, use password "AAAAABBBBBB^".
+	The data in these sheets flow from the main source files "test-data\05_annexures\TAMILNADU(RB)-(D)Bilingual\CY State Details & Capital-N.xlsx" and "test-data\05_annexures\TAMILNADU(RB)-(D)Bilingual\PY State Details & Capital-N .xlsx".
+	
+	Reverse Engineer all these sheets for the flow of data and generate tables corresponding to every sheet in "Tabels.xlsx".
+	for our module, the raw data is "RC7.csv" generated in sub-module 8.1.
+
+	output data: "artifacts\a08_Generated_RC7\<State Name>\<Year>\<Season_Name>\Tables.xlsx"
+
+
+
+
+	***sub-Module 8.3***
+	name: Report Annexures
+	input data: "artifacts\a08_Generated_RC7\<State Name>\<Year>\<Season_Name>\RC7.csv"
+	output data: "artifacts\a08_Generated_RC7\<State Name>\<Year>\<Season_Name>\Annexures.xlsx"
+	
+
+
+
+
+	***sub-Module 8.3***
+	name: Report Charts
+	input data: "artifacts\a08_Generated_RC7\<State Name>\<Year>\<Season_Name>\Annexures.csv" and 
+	output data: "artifacts\a08_Generated_RC7\<State Name>\<Year>\<Season_Name>\Charts.xlsx"
+
+
