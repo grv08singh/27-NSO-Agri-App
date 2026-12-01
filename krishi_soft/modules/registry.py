@@ -17,13 +17,13 @@ from krishi_soft.modules.m07_estimates.page_confidential import ConfidentialPage
 from krishi_soft.modules.m07_estimates.page_info import InformationPage
 from krishi_soft.modules.m07_estimates.page_prepare import PreparePage
 from krishi_soft.modules.m07_estimates.page_ttest import TTestPage
-from krishi_soft.modules.m08_rc7.page import RC7Page
-from krishi_soft.modules.placeholder_page import placeholder
+from krishi_soft.modules.m08_status_report.page_rc7 import RC7Page
+from krishi_soft.modules.m08_status_report.page_reports import AnnexuresPage, ChartsPage, TablesPage
 
 
 @dataclass(frozen=True)
 class ModuleSpec:
-    key: str                         # "2" ... "9"; sub-modules "7.1" ...
+    key: str                         # "2" ... "8"; sub-modules "7.1" ...
     title: str
     page: type | None                # None: heading of a module with sub-modules
     parent: str | None = None
@@ -40,8 +40,11 @@ MODULES = [
     ModuleSpec("7.2", "Information Accompanying", InformationPage, parent="7"),
     ModuleSpec("7.3", "T-test", TTestPage, parent="7"),
     ModuleSpec("7.4", "Confidential Sheet", ConfidentialPage, parent="7"),
-    ModuleSpec("8", "RC7 Preparation", RC7Page),
-    ModuleSpec("9", "Module 9", placeholder("Module 9", 9)),
+    ModuleSpec("8", "Status Report", None),
+    ModuleSpec("8.1", "RC7 Preparation", RC7Page, parent="8"),
+    ModuleSpec("8.2", "Tables", TablesPage, parent="8"),
+    ModuleSpec("8.3", "Annexures", AnnexuresPage, parent="8"),
+    ModuleSpec("8.4", "Charts", ChartsPage, parent="8"),
 ]
 
 

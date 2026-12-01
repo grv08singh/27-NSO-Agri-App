@@ -1,12 +1,12 @@
-"""Module 8 — RC7 Preparation: the cleaning port and NEXP / NEXNR / CONFAC."""
+"""Sub-module 8.1 — RC7 Preparation: the cleaning port and NEXP / NEXNR / CONFAC."""
 import pandas as pd
 import pytest
 
 from krishi_soft.core import lookups, paths, repo
 from krishi_soft.core.uid import cropcode_from_exptid, ml_uid, schedule_uid
 from krishi_soft.modules.m07_estimates import store
-from krishi_soft.modules.m08_rc7 import service as m8
-from krishi_soft.modules.m08_rc7.cleaning import clean_rc7
+from krishi_soft.modules.m08_status_report import rc7 as m8
+from krishi_soft.modules.m08_status_report.rc7_cleaning import clean_rc7
 
 from conftest import ml_row, rc7_row
 
@@ -78,17 +78,23 @@ def data(sandbox):
 
 def test_generate_counts_confac_and_files(data):
     res = m8.generate(ST, YR, "1")
-    assert res.saved.name == "KHARIF_RC7.csv"
+    assert res.saved == paths.status_report_dir(ST, YR, "KHARIF") / "RC7.csv"
     saved = repo.load_cached(paths.rc7_file(ST, YR, "KHARIF"))
     assert saved["ST"].tolist() == ["1", "1", "1", "1", "2"]               # Central rows, then State rows
     assert not {"UID", "CROPCODE", "EXPTID", "SRL"} & set(saved.columns)
-    assert saved.columns[0] == "RC" and "EXPTID" in res.tables["Central"].columns      # on screen only
-    saved = saved.assign(EXPTID=pd.concat(res.tables.values(), ignore_index=True)["EXPTID"])   # same row order
-    by = saved.set_index("EXPTID")
-    assert by.loc["133010114001", ["NEXP", "NEXNR", "CONFAC", "YR"]].tolist() == ["3", "1", "500", "2026"]
-    cotton = by.loc["133010155001"]                       # 55 counted with 12 (1 + 2 planned, 1 received)
-    assert cotton[["CROP", "NEXP", "NEXNR", "CONFAC"]].tolist() == ["12", "3", "2", "3300"]
-    assert by.loc["133010103001", ["NEXP", "NEXNR", "CONFAC"]].tolist() == ["2", "1", ""]   # no JOWAR estimate
+    assert saved.columns[0] == "RC" and not {"EXPTID", "SRL"} & set(res.tables["Central"].columns)  # nor on screen
+    by = saved.set_index(["ST", "CROP", "EXPNO"])
+    assert by.loc[("1", "14", "1"), ["NEXP", "NEXNR", "CONFAC", "YR"]].tolist() == ["3", "1", "500", "2025"]
+    cotton = by.loc[("1", "12", "1")]                     # 55 counted with 12 (1 + 2 planned, 1 received)
+    assert cotton[["NEXP", "NEXNR", "CONFAC"]].tolist() == ["3", "2", "3300"]
+    assert by.loc[("1", "3", "1"), ["NEXP", "NEXNR", "CONFAC"]].tolist() == ["2", "1", ""]   # no JOWAR estimate
+    back = m8.load_saved(ST, YR, "1")                     # the page shows the saved file on arrival
+    assert back.loaded and back.saved == res.saved and list(back.tables) == ["Central", "State"]
+    assert back.tables["Central"].equals(saved[saved["ST"] == "1"].reset_index(drop=True))
+    b = back.summary.set_index(["SAMPLE", "CROP"])
+    assert b.loc[("Central", "12"), ["CROP_NM", "NEXP", "RECEIVED", "NEXNR", "CONFAC"]].tolist() == [
+        "COTTON_A", "3", 1, "2", "3300"]
+    assert m8.load_saved(ST, YR, "4") is None             # RABI not generated yet
     state = res.tables["State"]
     assert state[["NEXP", "NEXNR", "CONFAC"]].iloc[0].tolist() == ["1", "0", ""]          # estimate is sample 1
     s = res.summary.set_index(["SAMPLE", "CROP"])
@@ -98,7 +104,7 @@ def test_generate_counts_confac_and_files(data):
 
 def test_generate_errors_and_other_season(data):
     res = m8.generate(ST, YR, "4")                        # no estimates for RABI: CONFAC blank, one warning
-    assert res.saved.name == "RABI_RC7.csv" and list(res.tables) == ["Central"]
+    assert res.saved.parent.name == "RABI" and res.saved.name == "RC7.csv" and list(res.tables) == ["Central"]
     assert res.tables["Central"]["CONFAC"].tolist() == [""]
     assert res.warnings == ["No estimates saved for RABI (Module 7.1) — CONFAC is blank."]
     with pytest.raises(m8.RC7Error):

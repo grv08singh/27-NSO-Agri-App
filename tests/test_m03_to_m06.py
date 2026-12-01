@@ -191,6 +191,9 @@ def test_control_register_tables_saved_per_season(data):
     assert m3.generate(ST, YR, "crop", "4").saved == []                          # season not in the Master List
     assert list(repo.load_cached(crop[1]).columns[:2]) == ["CROPCODE", "CROPNAME"]
     assert crop[0].parent == paths.control_register_file(ST, YR).parent       # the "Open folder" folder
+    saved = m3.load_saved(ST, YR, "ro", "KHARIF")                              # shown on arrival, no rebuild
+    assert list(saved) == ["Central", "State"] and saved["Central"].equals(ro)
+    assert m3.load_saved(ST, YR, "ro", "RABI") is None and m3.saved_on(ST, YR, "crop", "KHARIF") is not None
 
 
 def test_nr_for_chosen_crops(data):

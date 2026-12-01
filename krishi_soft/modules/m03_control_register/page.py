@@ -1,6 +1,8 @@
 """Module 3 page: Season radio buttons (the Module 6 panel; first season selected on arrival) + tiles 'Control Register (CR)' (by RO) and 'Crop-Wise CR' (by crop) + Central
 and State tables for the selected season; each tile also saves <Season Nm>_<Sample>_CR.csv /
-<Season Nm>_<Sample>_CropWise_CR.csv for the selected season only."""
+<Season Nm>_<Sample>_CropWise_CR.csv for the selected season only.
+On arrival and when a season is chosen, the tables saved before for that season are shown (Control Register, else
+Crop-Wise CR) without building the register again; a tile click always builds it again."""
 from __future__ import annotations
 
 from tkinter import ttk
@@ -33,6 +35,7 @@ class ControlRegisterPage(ModulePage):
         self.cr: service.ControlRegister | None = None
         self.view = RO_VIEW
         self.season_labels: dict[str, str] = {}         # SEASONCODE -> "1 · KHARIF"
+        self.season_names: dict[str, str] = {}          # SEASONCODE -> "KHARIF" (names of the saved files)
 
         bar = ttk.Frame(self)
         bar.pack(anchor="w", fill="x")
@@ -74,9 +77,10 @@ class ControlRegisterPage(ModulePage):
         self.open_btn.configure(state="disabled")
         seasons = service.seasons(self.state, self.year) if self.state and self.year else []
         self.season_labels = {code: f"{code} · {name}" if name else code for code, name in seasons}
+        self.season_names = {code: name or code for code, name in seasons}
         self.panel.set_seasons(list(self.season_labels.items()))
         self.panel.select_first()
-        self._set_captions()
+        self._show()
 
     def _season(self) -> str | None:
         return self.panel.season() or None
@@ -90,17 +94,38 @@ class ControlRegisterPage(ModulePage):
 
     # ---------------------------------------------------------------- actions
     def _show(self) -> None:
-        """Show the selected season in the current view (no rebuild when the register exists)."""
-        self._set_captions()
-        if self.cr is None:
-            return
+        """Show the selected season in the current view: from the register built on this page (no rebuild), else
+        from the tables saved for the season (this view, else the other one), else nothing."""
         season = self._season()
+        tables = None
+        if self.cr is not None:
+            tables = dict(service.sample_tables(self.cr, self.view, season))
+        elif season:
+            name = self.season_names.get(season, season)
+            for view in (self.view, CROP_VIEW if self.view == RO_VIEW else RO_VIEW):
+                tables = service.load_saved(self.state, self.year, view, name)
+                if tables is not None:
+                    self.view = view
+                    when = service.saved_on(self.state, self.year, view, name)
+                    what = "Crop-Wise CR" if view == CROP_VIEW else "Control Register (CR)"
+                    self.saved_lbl.configure(text=f"Showing the {what} saved on {when:%d-%m-%Y %H:%M} — click a "
+                                                  "tile to build it again from the latest schedules.")
+                    self.open_btn.configure(state="normal")
+                    break
+            else:
+                self.saved_lbl.configure(text="")
+                self.open_btn.configure(state="disabled")
+        self._set_captions()
+        if tables is None:
+            self.central.clear()
+            self.state_tbl.clear()
+            return
+        central, state = tables["Central"], tables["State"]
         if self.view == CROP_VIEW:
-            central = _one_label(self.cr.central_by_crop(season), "CROPCODE", "CROPNAME", "Crop")
-            state = _one_label(self.cr.state_by_crop(season), "CROPCODE", "CROPNAME", "Crop")
+            central = _one_label(central, "CROPCODE", "CROPNAME", "Crop")
+            state = _one_label(state, "CROPCODE", "CROPNAME", "Crop")
         else:
-            central = _one_label(self.cr.central(season), "ROCODE", "RONAME", "Regional Office")
-            state = self.cr.state(season)
+            central = _one_label(central, "ROCODE", "RONAME", "Regional Office")
         self.central.set_df(central)
         self.state_tbl.set_df(state)
 

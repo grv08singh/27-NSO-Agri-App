@@ -7,7 +7,7 @@ from typing import Callable
 
 import pandas as pd
 
-from krishi_soft.core import lookups, paths, repo
+from krishi_soft.core import inbox, lookups, paths, repo
 from krishi_soft.core.codes import clean, pad
 from krishi_soft.core.csv_store import replace_groups
 from krishi_soft.core.log import get_logger
@@ -23,11 +23,8 @@ Progress = Callable[[int, int, str], None]
 
 
 def input_files() -> list[Path]:
-    root = paths.import_schedules_dir()
-    if not root.exists():
-        return []
-    files = {f for pat in paths.import_patterns("schedule") for f in root.rglob(pat)}
-    return sorted(f for f in files if f.is_file() and not f.name.startswith("~$"))
+    """Schedule files waiting in the drop folder (not the ones already imported: core/inbox)."""
+    return inbox.waiting(paths.import_schedules_dir(), paths.import_patterns("schedule"))
 
 
 def _read(f: Path) -> dict[str, pd.DataFrame]:
@@ -81,6 +78,7 @@ def import_schedules(progress: Progress | None = None) -> RunReport:
     now = f"{datetime.now():%Y-%m-%d %H:%M:%S}"
     collected: dict[str, list[pd.DataFrame]] = {t: [] for t in [RC7] + BLOCK_TABLES}
     file_rows = []
+    file_groups: dict[Path, set[tuple[str, str]]] = {}       # file read -> its (state code, year) groups
     for i, f in enumerate(files, 1):
         rel = str(f.relative_to(root))
         if progress:
@@ -97,6 +95,7 @@ def import_schedules(progress: Progress | None = None) -> RunReport:
             rep.error("table Sch20RC7 not found — file not imported", FILE=rel)
             continue
         rc7 = _keyed_rc7(tables[RC7], rep, rel)
+        file_groups[f] = set(zip(rc7["_STATE"], rc7["_YEAR"]))
         keys = _exptid_keys(rc7, tables)
         collected[RC7].append(rc7)
         counts = {"FILE": rel, RC7: len(rc7)}
@@ -115,7 +114,9 @@ def import_schedules(progress: Progress | None = None) -> RunReport:
             counts[t] = len(b)
         file_rows.append(counts)
     rep.summary["Rows read per file"] = pd.DataFrame(file_rows).fillna(0)
-    rep.summary["Saved"] = _save(collected, now, rep)
+    saved: set[tuple[str, str]] = set()
+    rep.summary["Saved"] = _save(collected, now, rep, saved)
+    _move_imported([f for f, groups in file_groups.items() if groups <= saved], rep)
     if not rep.summary["Saved"].empty:
         rep.summary["Village names in the Master List"] = pd.DataFrame(
             [fill_villages(r["STATE"], r["YEAR"]) for r in rep.summary["Saved"].to_dict("records")])
@@ -124,7 +125,22 @@ def import_schedules(progress: Progress | None = None) -> RunReport:
     return rep
 
 
-def _save(collected: dict[str, list[pd.DataFrame]], now: str, rep: RunReport) -> pd.DataFrame:
+def _move_imported(files: list[Path], rep: RunReport) -> None:
+    """Files whose schedules were all saved go to the drop folder's processed sub-folder (not imported again).
+    A file that could not be read, or with schedules of a state / year without a Master List, stays."""
+    if not files:
+        return
+    root = paths.import_schedules_dir()
+    moved, problems = inbox.move_processed(files, root)
+    for p in problems:
+        rep.warning(p)
+    if moved:
+        rep.messages.append(f"{len(moved)} imported file(s) moved to {paths.processed_dir(root)} (not imported again)")
+
+
+def _save(collected: dict[str, list[pd.DataFrame]], now: str, rep: RunReport,
+          saved: set[tuple[str, str]] | None = None) -> pd.DataFrame:
+    """Write each (state, year) of the schedules read; the groups written are added to `saved`."""
     frames = {t: pd.concat(v, ignore_index=True) for t, v in collected.items() if v}
     if RC7 not in frames or frames[RC7].empty:
         return pd.DataFrame()
@@ -160,6 +176,8 @@ def _save(collected: dict[str, list[pd.DataFrame]], now: str, rep: RunReport) ->
                     rep.warning(f"{len(extra)} schedules not in the Master List of {state} {year}",
                                 YEAR=year, EXPTID=", ".join(extra["EXPTID"].head(10)))
         out.append(row)
+        if saved is not None:
+            saved.add((code, year))
     df = pd.DataFrame(out)
     counts = [c for c in df.columns if c not in ("STATE", "YEAR")]
     df[counts] = df[counts].fillna(0).astype(int)

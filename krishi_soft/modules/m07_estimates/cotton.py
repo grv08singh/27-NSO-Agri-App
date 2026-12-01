@@ -109,6 +109,7 @@ def plots(state: str, year: str, season: str, a_codes, b_codes, picking: int) ->
     """Planned plots of both samples (Master List) with their status, weights and flags (BD-Cotton_A, BD-Cotton_B)."""
     samples = [s for s in SAMPLE_NAMES] + ["3", "4"]
     exp = data.experiments(state, year, season, samples, list(a_codes) + list(b_codes))
+    data.require_validated(exp, "cotton")
     b5 = repo.load_table(state, year, BLOCK, stage="validated")
     b5 = b5[b5["UID"].isin(exp["UID"])] if not b5.empty else pd.DataFrame(columns=["UID", "SRL", "WEIGHT"])
     out, warn = [], {"not validated": 0, "no picking weight": 0}

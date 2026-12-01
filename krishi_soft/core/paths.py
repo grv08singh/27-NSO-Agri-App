@@ -26,6 +26,11 @@ def import_schedules_dir() -> Path:
     return _s().folder("import_schedules")
 
 
+def processed_dir(drop_folder: Path) -> Path:
+    """Imported files of a drop folder (Modules 1, 2) are moved into this sub-folder of it (core/inbox)."""
+    return Path(drop_folder) / _s().folders["processed"]
+
+
 def artifacts_dir() -> Path:
     return _s().folder("artifacts")
 
@@ -192,15 +197,43 @@ def all_crops_file(state: str, year: str, season_name: str) -> Path:
     return estimates_dir(state, year, season_name) / _s().files["all_crops"]
 
 
-# ---------------------------------------------------------------- a08 RC7
-def rc7_dir(state: str, year: str) -> Path:
-    """artifacts/a08_RC7/<State>/<Year>/"""
-    return _art("rc7") / safe_name(state) / year
+# ---------------------------------------------------------------- a08 status report
+def status_report_dir(state: str, year: str, season_name: str) -> Path:
+    """artifacts/a08_Generated_RC7/<State>/<Year>/<Season Name>/ (Module 8)"""
+    return _art("status_report") / safe_name(state) / year / safe_name(season_name)
 
 
 def rc7_file(state: str, year: str, season_name: str) -> Path:
-    """Module 8: <Season Name>_RC7.csv (Central and State rows of the season)."""
-    return rc7_dir(state, year) / _s().files["rc7_out"].format(season=safe_name(season_name))
+    """8.1: RC7.csv (Central and State rows of the season); input of 8.2 and 8.3."""
+    return status_report_dir(state, year, season_name) / _s().files["rc7_out"]
+
+
+def tables_file(state: str, year: str, season_name: str) -> Path:
+    """8.2: Tables.xlsx"""
+    return status_report_dir(state, year, season_name) / _s().files["tables_xlsx"]
+
+
+def annexures_file(state: str, year: str, season_name: str) -> Path:
+    """8.3: Annexures.xlsx"""
+    return status_report_dir(state, year, season_name) / _s().files["annexures_xlsx"]
+
+
+def status_model_file() -> Path:
+    """8.2 / 8.3: formulas of the reference report workbooks (tools/make_status_report_model.py)."""
+    return resources_dir() / _s().files["status_model"]
+
+
+def status_tables_template() -> Path:
+    return resources_dir() / _s().files["status_tables_template"]
+
+
+def status_annexures_template() -> Path:
+    return resources_dir() / _s().files["status_annexures_template"]
+
+
+def charts_file(state: str, year: str, season_name: str) -> Path:
+    """8.4: Charts.xlsx"""
+    return status_report_dir(state, year, season_name) / _s().files["charts_xlsx"]
 
 
 # ---------------------------------------------------------------- run reports

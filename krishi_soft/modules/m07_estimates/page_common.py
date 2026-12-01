@@ -3,11 +3,11 @@ page's blocks (title, header fields, tables, notes — the same blocks are writt
 between sub-modules (the selection travels in app.est_ctx when a page's 'next' button is used)."""
 from __future__ import annotations
 
-from tkinter import ttk
+from tkinter import messagebox, ttk
 
 import pandas as pd
 
-from krishi_soft.modules.m07_estimates import selection
+from krishi_soft.modules.m07_estimates import data, selection
 from krishi_soft.ui.tickgrid import TickGrid  # noqa: F401  (shared tick-box grid)
 from krishi_soft.ui.selection_panel import MANY, ONE, SelectionPanel
 from krishi_soft.ui.table import DataFrameTable
@@ -107,6 +107,17 @@ class Picker(ttk.Frame):
             self.panel.select_crops(ctx["crops"])
 
 
+def warn_not_validated(err: BaseException, status: ttk.Label | None = None) -> bool:
+    """The estimate was refused because schedules of the crop are not validated: say so on the page (status line,
+    in red) and in a warning box; False for any other error."""
+    if not isinstance(err, data.NotValidated):
+        return False
+    if status is not None:
+        status.configure(style="StatusError.TLabel", text=str(err))
+    messagebox.showwarning("Validate the schedules first", str(err))
+    return True
+
+
 def table_tab(notebook: ttk.Notebook, title: str, height: int = 14, **kw) -> DataFrameTable:
     frame = ttk.Frame(notebook, padding=8)
     notebook.add(frame, text=f"  {title}  ")
@@ -150,7 +161,8 @@ class PageView(ttk.Frame):
                 opts = block[2] if len(block) > 2 and isinstance(block[2], dict) else {}
                 df: pd.DataFrame = block[1]
                 t = DataFrameTable(self.body, height=max(3, min(self.table_height, len(df))))
-                t.set_df(df, headings=opts.get("headings"), numbered=opts.get("numbered", False))
+                t.set_df(df, headings=opts.get("headings"), numbered=opts.get("numbered", False),
+                         red_when=opts.get("red_when"))
                 t.pack(fill="both", expand=True, pady=(4, 0))
                 self.tables.append(t)
 

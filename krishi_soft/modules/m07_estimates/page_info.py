@@ -7,7 +7,7 @@ from tkinter import ttk
 
 from krishi_soft.core import paths
 from krishi_soft.modules.m07_estimates import info
-from krishi_soft.modules.m07_estimates.page_common import GROUP, Picker, set_ctx
+from krishi_soft.modules.m07_estimates.page_common import GROUP, Picker, set_ctx, warn_not_validated
 from krishi_soft.ui.components import open_folder, show_error, tile_button
 from krishi_soft.ui.form_grid import FormSheet, ScrollFrame
 from krishi_soft.ui.page_base import ModulePage
@@ -78,7 +78,8 @@ class InformationPage(ModulePage):
 
         def done(ia, err):
             if err:
-                show_error("Information Accompanying", err)
+                if not warn_not_validated(err, self.status):
+                    show_error("Information Accompanying", err)
                 return
             self._clear()
             self.ia = ia

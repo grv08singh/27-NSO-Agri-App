@@ -14,12 +14,14 @@ from tkinter import ttk
 from krishi_soft.core import lookups, paths
 from krishi_soft.modules.m07_estimates import calc, cotton, data, prepare, selection
 from krishi_soft.modules.m07_estimates.page_cotton import CottonView
-from krishi_soft.modules.m07_estimates.page_common import CODES, PageView, Picker, get_ctx, set_ctx
+from krishi_soft.modules.m07_estimates.page_common import (CODES, PageView, Picker, get_ctx, set_ctx,
+                                                           warn_not_validated)
 from krishi_soft.ui.components import open_folder, show_error
 from krishi_soft.ui.page_base import ModulePage
 from krishi_soft.ui.form_grid import Cell, GridTable, ScrollFrame
 from krishi_soft.ui.theme import FONT
 from krishi_soft.ui.scaling import px
+from krishi_soft.ui.table import RED_BG, RED_FG
 
 AREA_HELP = ("White boxes are for entry.  merge dist code: code of the district whose experiments and area are "
              "added to this district — enter 1 as merge dist code of that district (its row becomes 0).")
@@ -103,6 +105,8 @@ class PreparePage(ModulePage):
         head.pack(fill="x")
         ttk.Label(head, text="AREA SHEET", style="Section.TLabel").pack(side="left")
         ttk.Label(head, text=prepare.AREA_NOTE, style="ErrorBanner.TLabel").pack(side="left", padx=(16, 0))
+        tk.Label(area, text=f"  red row: fewer than {prepare.MIN_DISTRICT_EXPT} analysed experiments in the district  ",
+                 background=RED_BG, foreground=RED_FG, font=(FONT, 9)).pack(anchor="w", pady=(4, 0))
         bar = ttk.Frame(area)
         bar.pack(fill="x", pady=(6, 4))
         self.ratio_entries = {}
@@ -219,7 +223,8 @@ class PreparePage(ModulePage):
 
         def done(run, err):
             if err:
-                show_error("Cotton estimate", err)
+                if not warn_not_validated(err, self.status):
+                    show_error("Cotton estimate", err)
                 return
             self.cotton_view.show(run)
             self.open_btn.configure(state="normal")
@@ -285,7 +290,8 @@ class PreparePage(ModulePage):
 
         def done(prep, err):
             if err:
-                show_error("Prepare Estimate", err)
+                if not warn_not_validated(err, self.status):
+                    show_error("Prepare Estimate", err)
                 return
             self._show_prepared(prep)
         self.app.run_task("Loading experiments…", lambda _p: prepare.prepare(state, year, sel), done)
@@ -294,7 +300,8 @@ class PreparePage(ModulePage):
         self._clear()
         self.prep = prep
         self.views[prepare.BD].show([("title", "ESTIMATE BD"),
-                                     ("table", prep.basic_data, {"headings": data.BD_CAPTIONS})])
+                                     ("table", prep.basic_data, {"headings": data.BD_CAPTIONS,
+                                                                 "red_when": prepare.rejected})])
         for col, e in self.ratio_entries.items():
             e.delete(0, "end")
             e.insert(0, prep.ratios.get(col, ""))
@@ -321,6 +328,9 @@ class PreparePage(ModulePage):
                               anchor="w" if c in ("DISTRICTNAME", "MERGE_NAME") else "center")
                          for c in prepare.AREA_SHOWN])
         self.area_grid.build(rows)
+        for i, r in self.sheet_df.iterrows():                   # fewer than 4 experiments: red
+            if prepare.few_experiments(r.to_dict()):
+                self.area_grid.tint_row(i + 1, RED_BG, RED_FG)
         self.area_scroll.top()
 
     def _sheet(self):

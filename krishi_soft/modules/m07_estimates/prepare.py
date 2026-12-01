@@ -35,6 +35,7 @@ WORKBOOK_ORDER = [COMPILED, INTER, SE, VARIANCE, AREA, BD]                  # 7.
 SHEET_SHORT = {COMPILED: "Compiled", INTER: "Intermediate", SE: "%SE", VARIANCE: "Variance", AREA: "Area", BD: "BD"}
 AREA_SHOWN = [c for c in calc.SHEET_COLUMNS if c not in calc.SHEET_RATIOS]   # ratios: one value, shown above
 AREA_NOTE = "PLEASE CHECK AREA FOR LATEST AREA UPDATION"
+MIN_DISTRICT_EXPT = 4          # Area Sheet: a district with fewer analysed experiments is shown in red
 BD_TEXT = ["SEASONCODE", "CROPCODE", "SAMPLE", "STATE", "DISTRICT", "SELORDER", "EXPT"]     # codes kept as text
 
 
@@ -82,6 +83,19 @@ def _positive(v) -> bool:
 
 
 # ---------------------------------------------------------------- Access labels of a selection
+def rejected(bd_row: dict) -> bool:
+    """A Basic Data row of a rejected schedule (REJ 1): shown in red on the BD page."""
+    return clean(bd_row.get("REJ", "")) == "1"
+
+
+def few_experiments(sheet_row: dict) -> bool:
+    """An Area Sheet district with fewer than MIN_DISTRICT_EXPT analysed experiments: shown in red."""
+    try:
+        return int(float(clean(sheet_row.get("EXPT", "")) or 0)) < MIN_DISTRICT_EXPT
+    except ValueError:
+        return False
+
+
 def is_single(sel: Selection) -> bool:
     """Access 'conversion type': 1 = single (one sample, one crop code), 2 = combined."""
     return len(sel.samples) == 1 and len(sel.crops) == 1
@@ -185,11 +199,10 @@ def prepare(state: str, year: str, sel: Selection) -> Prepared:
     exp = data.experiments(state, year, sel.season, sel.samples, sel.crops)
     if exp.empty:
         raise ValueError("No Master List rows for this selection")
+    data.require_validated(exp, ", ".join(sel.crops))
     st = state_code(state, year)
     warnings = []
     cnt = data.counts(exp)
-    if cnt["NOT_VALIDATED"]:
-        warnings.append(f"{cnt['NOT_VALIDATED']} harvested schedule(s) are not validated (Module 6) and are not used")
     if cnt["ANALYSED"] == 0:
         warnings.append("No validated harvested experiment in this selection — run Module 6 first")
 

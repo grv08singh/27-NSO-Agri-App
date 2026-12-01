@@ -231,6 +231,7 @@ def load(state: str, year: str, season: str, season_name: str, crop_cd: str, sam
     if not samples:
         raise ValueError("Select at least one sample")
     exp = data.experiments(state, year, season, samples, crops)
+    data.require_validated(exp, f"{crop_cd} {crop_nm}")
     cur = current_counts(exp)
     sample = SAMPLE_NAMES.get(samples[0], samples[0]) if len(samples) == 1 else "Pooled"
     prev_year = shift_label(year, -1)

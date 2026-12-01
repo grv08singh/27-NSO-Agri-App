@@ -1,4 +1,7 @@
-"""DataFrameTable: a ttk.Treeview showing a DataFrame — sortable, single-row select, optional editable cells."""
+"""DataFrameTable: a ttk.Treeview showing a DataFrame — sortable, single-row select, optional editable cells.
+
+A wide table never widens the page: the table asks for at most REQ_W design pixels of width (it still fills the room
+its page gives it) and its own horizontal scroll bar shows the rest (README §5.2)."""
 from __future__ import annotations
 
 import tkinter as tk
@@ -11,7 +14,10 @@ import pandas as pd
 from krishi_soft.ui.scaling import px
 from krishi_soft.ui.theme import FONT, P
 
+RED_BG, RED_FG = "#F8CBCB", "#7A0000"   # a row to look at (REJ = 1 ...): set_df(red_when=...)
+
 MIN_W, MAX_W = 50, 640          # design pixels (px)
+REQ_W = 480                     # widest the table asks its page to be (design px); wider tables scroll inside
 
 
 class DataFrameTable(ttk.Frame):
@@ -22,6 +28,7 @@ class DataFrameTable(ttk.Frame):
         multi=True: several rows can be selected (Ctrl / Shift + click); see selected_indices()."""
         super().__init__(master)
         self.fit = fit
+        self.red_when: Callable[[dict], bool] | None = None   # rows shown in red (set_df red_when)
         self.hidden: list[str] = []
         self.df = pd.DataFrame()
         self.editable: set[str] = set()
@@ -46,15 +53,31 @@ class DataFrameTable(ttk.Frame):
         self.tree.tag_configure("odd", background=P["row_alt"])
         self.tree.tag_configure("editable", background=P["editable"])
         self.tree.tag_configure("changed", background=P["changed"])
+        self.tree.tag_configure("red", background=RED_BG, foreground=RED_FG)
+        self.grid_propagate(False)                           # the size asked for: _request()
+        self._request()
         self.tree.bind("<<TreeviewSelect>>", self._selected)
         self.tree.bind("<Double-1>", self._begin_edit)
 
     # ---------------------------------------------------------------- data
+    def _request(self) -> None:
+        """Ask for the columns' width (at most REQ_W) and the rows' height; Treeview alone would ask for the sum of
+        its column widths and so widen the whole page."""
+        shown = self.tree["displaycolumns"]
+        shown = self.tree["columns"] if not shown or shown[0] == "#all" else shown
+        cols = sum(int(self.tree.column(c, "width")) for c in shown) + px(22)
+        width = min(cols, px(REQ_W))
+        height = self.tree.winfo_reqheight() + px(18)
+        self.configure(width=max(px(MIN_W) * 2, width), height=height)
+
     def set_df(self, df: pd.DataFrame, editable: list[str] | None = None, hidden: list[str] | None = None,
-               headings: dict[str, str] | None = None, numbered: bool = False) -> None:
+               headings: dict[str, str] | None = None, numbered: bool = False,
+               red_when: Callable[[dict], bool] | None = None) -> None:
         """hidden: columns kept in self.df (e.g. a UID) but not shown. headings: caption shown for a column
-        (default the column name); numbered: captions prefixed with the column number (1), (2) ..."""
+        (default the column name); numbered: captions prefixed with the column number (1), (2) ...
+        red_when(row as dict) -> True: the row is shown in red (kept when sorting)."""
         self._end_edit(commit=False)
+        self.red_when = red_when
         self.headings, self.numbered = dict(headings or {}), numbered
         self.df = df.reset_index(drop=True).astype(str).copy()
         self.editable = set(editable or [])
@@ -77,8 +100,12 @@ class DataFrameTable(ttk.Frame):
                 self.tree.column(c, width=max(px(MIN_W), min(px(MAX_W), width)), stretch=False)
         self.hidden = [c for c in (hidden or []) if c in cols]
         self.tree["displaycolumns"] = [c for c in cols if c not in self.hidden] if self.hidden else "#all"
-        for i, row in enumerate(self.df.itertuples(index=False)):
-            self.tree.insert("", "end", iid=str(i), values=list(row), tags=("odd",) if i % 2 else ())
+        for i, row in enumerate(self.df.to_dict("records")):
+            tags = ("odd",) if i % 2 else ()
+            if red_when is not None and red_when(row):
+                tags += ("red",)
+            self.tree.insert("", "end", iid=str(i), values=list(row.values()), tags=tags)
+        self._request()
 
     def set_cell(self, row: int, col: str, value: str) -> None:
         """Change one cell (screen and self.df) without calling on_change."""
@@ -125,7 +152,7 @@ class DataFrameTable(ttk.Frame):
         num = pd.to_numeric(self.df[col], errors="coerce")
         key = (lambda s: pd.to_numeric(s, errors="coerce")) if num.notna().all() else None
         self.set_df(self.df.sort_values(col, ascending=not desc, key=key, kind="stable"), list(self.editable),
-                    self.hidden, self.headings, self.numbered)
+                    self.hidden, self.headings, self.numbered, self.red_when)
 
     def _begin_edit(self, event) -> None:
         if not self.editing_enabled or self.tree.identify("region", event.x, event.y) != "cell":

@@ -3,6 +3,56 @@ claude --resume 1a7846d8-4ed4-4eef-910d-61df8de93a53
 
 
 
+on application home page, all the state name tiles should be aligned to the top and left of the window.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Application Home Page: reduce the size of tiles containing state names to 70% in width and height both. Use word wrap inside the tile if state name is long. Use appropriate font size depending upon the scaling, resolution and size of the screen.
+
+in module 1, After importing MasterList, move the source files into some processed kind of directory so that same files don't get imported again and again.
+
+in module 2, After importing Schedules, move the source files into some processed kind of directory so that same files don't get imported again and again.
+
+in sub-module 7.1:
+	1) on BD screen, highlight the row in red if REJ=1.
+	2) on the "Area Sheet" screen, if any district has less than 4 experiments, highlight that row in red color.
+
+in sub-module 7.1, 7.2: while making estimate, don't allow the user to make estimate before all experiments are validated. Show a message on screen to validate all schedules of the selected crop before going ahead with the estimate preparation.
+
+in module 2, submodule 7.1 and 7.2: for showing the output data that is wide enough not to fit on the screen, don't increase the size of the main window. just provide the scroller inside the output table box.
+
+in module 8, in any output excel, remove the complete text that contains "Developed by"
+
+in sub-module 8.1, 
+	1) Don't Show EXPTID and SRL column on screen and csv files of RC7
+	2) while landing on page, if output data already exists in the directory, load it on screen so that there is no need to generate again and again.
+
+in sub-module 8.2, 8.3 and 8.4:
+	1) make sure no output data is shown on the screen.
+	2) make sure the output file show fields exactly as in reference files in test folder
+
+while landing on a page or after selecting the values in selection pane, if output data already exists for selected combination, then load this data rather than doing the processing again to save the compute resources. Also allow the user to generate the data again in case user wants.
+
+remove module 9 completely for now.
 
 
 
@@ -223,9 +273,10 @@ ask claude to keep saving the design in README.md for easy understanding of the 
 
 
 
-Update:
+	Previously Generated module 8 will now be sub-module 8.1
+	
 	**Module 8**
-	name: Status Report Preparation
+	name: Status Report
 	Module 8 consists of 4 sub-modules: 8.1, 8.2, 8.3 and 8.4
 	
 	***sub-Module 8.1***
@@ -233,7 +284,7 @@ Update:
 	save the output at path "artifacts\a08_Generated_RC7\<State Name>\<Year>\<Season_Name>\RC7.csv"
 	
 	***sub-Module 8.2***
-	name: Report Tables
+	name: Tables
 	input data: "artifacts\a08_Generated_RC7\<State Name>\<Year>\<Season_Name>\RC7.csv"
 	
 	process: Reverse Engineer below listed sheets and find how they are generating from files "test-data\05_annexures\TAMILNADU(RB)-(D)Bilingual\CY State Details & Capital-N.xlsx" and "test-data\05_annexures\TAMILNADU(RB)-(D)Bilingual\PY State Details & Capital-N .xlsx".
@@ -249,10 +300,11 @@ Update:
 
 
 	***sub-Module 8.3***
-	name: Report Annexures
+	name: Annexures
 	input data: "artifacts\a08_Generated_RC7\<State Name>\<Year>\<Season_Name>\RC7.csv"
 
 	Process: Reverse engineer how sheets "Annex-XIX" to "Annex-XXIV" are getting data from files "test-data\05_annexures\TAMILNADU(RB)-(D)Bilingual\CY State Details & Capital-N.xlsx" and "test-data\05_annexures\TAMILNADU(RB)-(D)Bilingual\PY State Details & Capital-N .xlsx". Use same process and sheet layout settings to generate annexure sheets in "Annexures.xlsx" from "RC7.csv" generated in sub-module 8.1
+	Also create "Annex-XXIV" in same format, write values of Yield and %SE in the ICS Central, ICS State, ICS Pooled/Combined and CES from the corresponding files of artifacts a07 for the latest five years (year selected on home page and backwards)
 
 	output data: "artifacts\a08_Generated_RC7\<State Name>\<Year>\<Season_Name>\Annexures.xlsx"
 	
@@ -260,9 +312,12 @@ Update:
 
 
 
-	***sub-Module 8.3***
-	name: Report Charts
-	input data: "artifacts\a08_Generated_RC7\<State Name>\<Year>\<Season_Name>\Annexures.csv" and 
+	***sub-Module 8.4***
+	name: Charts
+	input data: "Annex-XXIV" sheet from "artifacts\a08_Generated_RC7\<State Name>\<Year>\<Season_Name>\Annexures.xlsx"
+	
+	process: create trend line charts, one for each crop in selected state, year and season showing 5-year yield trend of ICS_Pooled vs. CES. Use different markers, colors for ICS and CES. Reference sample of such charts is placed at path "test-data\12_Charts\08 Charts - Color.docx"
+	
 	output data: "artifacts\a08_Generated_RC7\<State Name>\<Year>\<Season_Name>\Charts.xlsx"
 
 

@@ -1,4 +1,4 @@
-"""Module 8 — RC7 Preparation (README Module 8, §8 F34).
+"""Sub-module 8.1 — RC7 Preparation (README Module 8.1, §8 F34).
 
 Inputs: the Master List (ML_<Year>.csv), the imported Sch20RC7.csv (Module 2) and the season's All_Est_Values.csv
 (Module 7.1). For the selected season and each sample (ST) in Sch20RC7:
@@ -9,7 +9,9 @@ Inputs: the Master List (ML_<Year>.csv), the imported Sch20RC7.csv (Module 2) an
               estimate in All_Est_Values.csv;
 then the cleaning steps of 01_RC_Cleaning_Script.py (cleaning.clean_rc7). The crop is the cleaned CROP: the
 script's merge (55 -> 12, 57 -> 56, 52 -> 14) is applied before counting, so the merged crop gets one NEXP.
-Saved: artifacts/a08_RC7/<State>/<Year>/<Season Name>_RC7.csv — Central rows, then State rows.
+Saved: artifacts/a08_Generated_RC7/<State>/<Year>/<Season Name>/RC7.csv — Central rows, then State rows; the
+input of 8.2 Tables and 8.3 Annexures. EXPTID and SRL are neither saved nor shown.
+load_saved() reads that file back (the page shows it on arrival instead of generating again).
 """
 from __future__ import annotations
 
@@ -20,13 +22,12 @@ import pandas as pd
 
 from krishi_soft.core import paths, repo
 from krishi_soft.core.codes import clean, crop4, crop_cd, pad, strip_zeros
-from krishi_soft.core.years import uid_token
 from krishi_soft.modules.m03_control_register.service import seasons  # noqa: F401  (Season panel list, as M3)
-from krishi_soft.modules.m08_rc7.cleaning import CROP_MERGE, clean_rc7
+from krishi_soft.modules.m08_status_report.rc7_cleaning import CROP_MERGE, clean_rc7
 
 SAMPLE_NAMES = {"1": "Central", "2": "State"}
 APP_COLUMNS = ["CROPCODE", "UID", "TIMESTAMP"]          # added by Module 2; not part of the RC7 layout
-NOT_SAVED = ["EXPTID", "SRL"]                          # shown on screen, left out of <Season>_RC7.csv (owner)
+NOT_SAVED = ["EXPTID", "SRL"]                          # left out of RC7.csv and of the screen (owner)
 COUNT_COLUMNS = ["NEXP", "NEXNR", "CONFAC"]
 SUMMARY_COLUMNS = ["SAMPLE", "CROP", "CROP_NM", "NEXP", "RECEIVED", "NEXNR", "CONFAC", "ESTIMATE"]
 _MERGE = {str(k): str(v) for k, v in CROP_MERGE.items()}
@@ -42,8 +43,9 @@ class RC7Result:
     season_name: str
     tables: dict[str, pd.DataFrame]             # sample name -> cleaned RC7 (text), shown per sample
     summary: pd.DataFrame                       # SUMMARY_COLUMNS
-    saved: Path | None = None                   # <Season Name>_RC7.csv: every sample's rows
+    saved: Path | None = None                   # <Season Name>/RC7.csv: every sample's rows
     warnings: list[str] = field(default_factory=list)
+    loaded: bool = False                        # read back from RC7.csv (load_saved), not generated now
 
 
 def sample_name(st: str) -> str:
@@ -104,6 +106,50 @@ def find_estimate(estimates: list[_Estimate], st: str, cropcode: str, crop: str)
     return found[0]
 
 
+def _crop_names(ml_s: pd.DataFrame) -> dict[str, str]:
+    """merged crop -> first CROP_NM (else CROPNAME) of the season's Master List rows."""
+    given = ml_s["CROP_CD"] if "CROP_CD" in ml_s.columns else pd.Series("", index=ml_s.index)
+    crops = [merged_crop(c if clean(c) else crop_cd(code)) for c, code in zip(given, ml_s["CROPCODE"])]
+    names: dict[str, str] = {}
+    for cd, nm in zip(crops, ml_s["CROP_NM" if "CROP_NM" in ml_s.columns else "CROPNAME"]):
+        names.setdefault(cd, clean(nm))
+    return names
+
+
+# ---------------------------------------------------------------- the saved RC7.csv
+def load_saved(state: str, year: str, season: str) -> RC7Result | None:
+    """RC7.csv of the season as saved by generate() (tables per sample + the crop summary rebuilt from its NEXP,
+    NEXNR and CONFAC columns); None when the season has no RC7.csv yet."""
+    ml = repo.load_masterlist(state, year)
+    ml_s = ml[ml["SEASONCODE"].map(strip_zeros) == strip_zeros(season)] if not ml.empty else ml
+    if ml_s.empty:
+        return None
+    season_name = clean(ml_s["SEASONNAME"].iat[0]) or str(season)
+    path = paths.rc7_file(state, year, season_name)
+    if not path.exists():
+        return None
+    rows = repo.load_cached(path)
+    rows = rows.drop(columns=[c for c in NOT_SAVED if c in rows.columns])
+    names = _crop_names(ml_s)
+    tables, summary = {}, []
+    st_col = rows["ST"].map(strip_zeros) if "ST" in rows.columns else pd.Series("1", index=rows.index)
+    for st in sorted(st_col.unique(), key=lambda s: (len(s), s)):
+        part = rows[st_col == st].reset_index(drop=True)
+        name = sample_name(st)
+        tables[name] = part
+        crops = part["CROP"].map(strip_zeros) if "CROP" in part.columns else pd.Series("", index=part.index)
+        for crop in sorted(crops.unique(), key=lambda c: (len(c), c)):
+            g = part[crops == crop]
+            confacs = sorted({clean(v) for v in g.get("CONFAC", pd.Series(dtype=str))} - {""},
+                             key=lambda v: _number(v) or 0)
+            summary.append({"SAMPLE": name, "CROP": pad(crop, 2), "CROP_NM": names.get(crop, ""),
+                            "NEXP": clean(g["NEXP"].iat[0]) if "NEXP" in g.columns else "", "RECEIVED": len(g),
+                            "NEXNR": clean(g["NEXNR"].iat[0]) if "NEXNR" in g.columns else "",
+                            "CONFAC": ", ".join(confacs), "ESTIMATE": "(saved RC7.csv)"})
+    return RC7Result(strip_zeros(season), season_name, tables, pd.DataFrame(summary, columns=SUMMARY_COLUMNS),
+                     path, [], loaded=True)
+
+
 # ---------------------------------------------------------------- generate
 def generate(state: str, year: str, season: str) -> RC7Result:
     ml = repo.load_masterlist(state, year)
@@ -148,11 +194,9 @@ def generate(state: str, year: str, season: str) -> RC7Result:
         used.setdefault((st, crop), set()).add(e.label if e else "")
     rc7["CONFAC"] = confac
 
-    names: dict[str, str] = {}                  # merged crop -> first CROP_NM of the Master List
-    for cd, nm in zip(ml_crops, ml_s["CROP_NM" if "CROP_NM" in ml_s.columns else "CROPNAME"]):
-        names.setdefault(cd, clean(nm))
+    names = _crop_names(ml_s)
     columns = [c for c in rc7.columns if c not in APP_COLUMNS and not c.startswith("_")]
-    yr = int(uid_token(year))                    # as Module 2 stores YR (2025-26 -> 2026)
+    yr = int(year[:4])                           # start year, as in the NSO RC-7 data (2025-26 -> 2025)
     tables, summary = {}, []
     for st in sorted(rc7["_ST"].unique(), key=lambda s: (len(s), s)):
         part = rc7[rc7["_ST"] == st]
@@ -163,7 +207,7 @@ def generate(state: str, year: str, season: str) -> RC7Result:
         dropped = len(part) - len(cleaned)
         if dropped:
             warnings.append(f"{sample_name(st)}: {dropped} row(s) dropped (duplicates or STAT not {state_cd}).")
-        cols = columns + [c for c in cleaned.columns if c not in columns]
+        cols = [c for c in columns + [c for c in cleaned.columns if c not in columns] if c not in NOT_SAVED]
         out = cleaned[cols].map(clean).reset_index(drop=True)
         name = sample_name(st)
         tables[name] = out
@@ -191,6 +235,6 @@ def generate(state: str, year: str, season: str) -> RC7Result:
     saved = None
     if tables:                                   # one file: Central rows, then State rows
         rows = pd.concat(tables.values(), ignore_index=True)
-        saved = repo.save(rows.drop(columns=NOT_SAVED, errors="ignore"), paths.rc7_file(state, year, season_name))
+        saved = repo.save(rows, paths.rc7_file(state, year, season_name))
     summary_df = pd.DataFrame(summary, columns=SUMMARY_COLUMNS)
     return RC7Result(strip_zeros(season), season_name, tables, summary_df, saved, warnings)

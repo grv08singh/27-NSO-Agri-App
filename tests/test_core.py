@@ -127,3 +127,17 @@ def test_selection_panel_select_all_clear_all_and_one_choice():
         assert one.crops() == ["14"] and one.crop() == "14"                             # radio: one only
     finally:
         root.destroy()
+
+
+def test_inbox_waiting_and_move_processed(sandbox):
+    from krishi_soft.core import inbox, paths
+    root = paths.import_schedules_dir()
+    (root / "TN").mkdir()
+    for name in ("TN/a.mdb", "b.mdb", "~$lock.mdb", "notes.txt"):
+        (root / name).write_text("x")
+    assert sorted(f.name for f in inbox.waiting(root, ["*.mdb"])) == ["a.mdb", "b.mdb"]     # no lock / other files
+    moved, problems = inbox.move_processed(inbox.waiting(root, ["*.mdb"]), root)
+    assert problems == [] and sorted(p.relative_to(paths.processed_dir(root)).parts[1:] for p in moved) == [
+        ("TN", "a.mdb"), ("b.mdb",)]
+    assert inbox.waiting(root, ["*.mdb"]) == []                     # the processed folder is not looked in
+    assert (root / "~$lock.mdb").exists() and (root / "notes.txt").exists()

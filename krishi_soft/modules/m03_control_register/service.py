@@ -152,3 +152,22 @@ def save_tables(cr: ControlRegister, state: str, year: str, view: str, season: s
             repo.save(table, path)
             out.append(path)
     return out
+
+
+def load_saved(state: str, year: str, view: str, season_name: str) -> dict[str, pd.DataFrame] | None:
+    """The tables of one season saved by save_tables ({"Central": ..., "State": ...}); None unless both files of the
+    view exist. The page shows them on arrival instead of building the register again."""
+    out = {}
+    for sample in ("Central", "State"):
+        path = paths.control_register_summary_file(state, year, view, season_name, sample)
+        if not path.exists():
+            return None
+        out[sample] = repo.load_cached(path)
+    return out
+
+
+def saved_on(state: str, year: str, view: str, season_name: str):
+    """When the view's Central table of the season was saved (datetime), or None."""
+    from datetime import datetime
+    path = paths.control_register_summary_file(state, year, view, season_name, "Central")
+    return datetime.fromtimestamp(path.stat().st_mtime) if path.exists() else None

@@ -969,3 +969,112 @@ VILL, EXPNO.
 
 **Verification**: 52 tests pass (no EXPTID / SRL / UID / CROPCODE in the file, first column RC, EXPTID still in
 the screen table). Sandbox: `KHARIF_RC7.csv` 1,029 rows × 59 columns, first columns RC, ST, YR, SESON, CROP, NEXP.
+
+## 2026-12-01 — Module 8 Status Report: 8.1 RC7 Preparation, 8.2 Tables, 8.3 Annexures, 8.4 Charts
+
+**What** (owner's brief) Module 8 becomes *Status Report* with four sub-modules. 8.1 = the former Module 8, saving
+`artifacts/a08_Generated_RC7/<State>/<Year>/<Season_Name>/RC7.csv`. 8.2 Tables (RC7-Y1 … Y13, Tab 8 – 10, Table
+Y-8(I) – Y-10(I)) and 8.3 Annexures (Annex-XIX … XXIV + the 5-year ICS / CES yields from Module 7) reverse-engineered
+from the NSO report workbooks in `test-data/05_annexures/TAMILNADU(RB)-(D)Bilingual/`; 8.4 Charts = per crop the
+5-year ICS (Pooled) vs CES yield trend, as `test-data/12_Charts/08 Charts - Color.docx`.
+
+**Reverse engineering** The printed sheets copy `RC-7 Tables CYS-1 / CYS-2 / PYS-1 / PYS-2`, `7RC-7 TY-series` and
+`RC-7 TAnnex`, which compute from the `RC-7` and `Crops` sheets of `CY / PY State Details & Capital-N` through
+5,000-row helper sheets (Basicdata, yield, villages, Stdev, %se, cal) and ~45,000 table formulas built from 14
+functions (COUNTIFS, SUMIFS, AVERAGEIFS, IF, AND, OR, SUM, ROUND, MAX, AVERAGE, STDEV, VAR, SQRT, FIXED, + CONCATENATE /
+LEFT / RIGHT for labels). The RC-7 sheet has exactly RC7.csv's 59 columns (the reason EXPTID / SRL were dropped);
+its YR is the start year (2024 for 2024-25) → 8.1 now writes YR 2025 for 2025-26 (F34).
+
+**Design** (README Module 8, §8 F34 – F36)
+- Evaluate the reference formulas instead of hand-porting ~45,000 cells: `core/xlcalc.py` (formula engine),
+  `tools/make_status_report_model.py` (formulas → `resources/status_report_model.json.gz`, layouts →
+  `status_tables_template.xlsx` / `status_annexures_template.xlsx`), `status_sheets.py` (the helper sheets with numpy,
+  parameters read from each column's formula), `inputs.py` (State Details books from RC7.csv + Master List),
+  `report.py` (fill the templates), `charts.py` (openpyxl line charts).
+- Previous year = RC7.csv of the year before (run 8.1 for it); missing → empty columns + warning.
+- Visible rows follow the data (empty crop / district slots hidden); hidden columns as in the reference.
+- Annex-XXV: the yield table the brief calls "Annex-XXIV" is the reference's Annex-XXV(S1) layout; kept under that
+  name so the reference Annex-XXIV (delegated persons) stays (F36, owner to confirm). Values from `All_Crops.csv` of
+  the five years: Central / State / Pooled (Combined for cotton) yield and %SE, CES yield / %SE and ∆% (Pooled vs
+  CES) in the crop's merged boxes.
+- Package renamed `m08_rc7` → `m08_status_report` (rc7.py, rc7_cleaning.py, page_rc7.py, …); registry heading
+  "8 Status Report" + 8.1 – 8.4; config `[artifacts] status_report = "a08_Generated_RC7"`, `[files] rc7_out =
+  "RC7.csv"`, `tables_xlsx`, `annexures_xlsx`, `charts_xlsx`, `status_model`, `status_tables_template`,
+  `status_annexures_template`.
+
+**Files** `core/xlcalc.py`, `core/paths.py`, `config.toml`, `modules/m08_status_report/*`, `modules/registry.py`,
+`tools/make_status_report_model.py`, `resources/status_*`, tests `test_xlcalc.py`, `test_m08_report.py`,
+`test_m08_rc7.py`, `conftest.py` (resources copied); README §2, §2.1, Module 8, §8 F34 – F36, §9, §10.
+
+**Verification**: 61 tests pass. Development check: the model fed with the reference CY / PY data equals Excel's
+cached values on every RC-7 table (CY1 / PY1), TY table, TAnnex annexure, Tab 8 – 10 and Annex-XIX / XXI – XXIV;
+1Tables S-1 differs only where its cache is stale (YEAR:0, counts one off from its own source CYS-1). Sandbox TN
+Kharif 2025-26: Tables.xlsx 2.9 s, Annexures.xlsx 2.0 s; RC7-Y1 all crops 640 / 587 / 91.72 % (= Module 3); printed
+through Excel: the reference layouts with the ten crops; Annex-XXV bilingual with the Module 7 yields; Charts.xlsx
+charts as the reference (circles / triangles, values, legend, CES note). All pages fit 1280 × 720.
+
+## 2026-12-01 — Owner round: Home tiles, processed import folders, 7.1 / 7.2 checks, Module 8 screens, no Module 9
+
+**Request** (owner): Home state tiles 70 % in width and height with wrapped names and a font for the scaling /
+screen; imported Master List and schedule files moved to a "processed" folder; 7.1 BD rows with REJ = 1 and Area
+Sheet districts with fewer than 4 experiments in red; no estimate (7.1, 7.2) before every experiment is validated,
+with a message; wide output in Module 2, 7.1, 7.2 scrolls inside its table instead of widening the window; no
+"Developed by" text in any Module 8 Excel; 8.1 without EXPTID / SRL on screen and showing an existing RC7 on arrival;
+8.2 – 8.4 with no output data on screen and their files with the reference fields; existing output loaded on arrival
+/ selection with the option to generate again; Module 9 removed.
+
+**Design** (README §5, §5.2, Modules 1 – 3, 7.1, 7.2, Module 8, §8 F12, F37 – F40, E21)
+- Home: the tile grid is placed at 70 % × 70 % of its area (`TILE_AREA`); `fit_tile_font` picks the largest bold
+  size (16 → 7 pt) at which every state name, word-wrapped, fits the tile; the `State.TButton` style gets that font,
+  `wraplength` and centred text on every resize.
+- `core/inbox.py`: `waiting()` (drop-folder files without `_Processed/` and Office lock files) and `move_processed()`
+  (to `_Processed/<timestamp>/`, sub-folders kept, name clash → `_1`, locked file → warning). Module 1 moves every
+  file it read; Module 2 a file whose (state, year) groups were all saved. `[folders] processed = "_Processed"`,
+  `paths.processed_dir()`.
+- `DataFrameTable` turns geometry propagation off and asks for min(column widths, 480 px) × its rows' height, so the
+  Treeview no longer requests the sum of its columns; red rows through `set_df(red_when=…)` (kept when sorting).
+  `GridTable.tint_row` for the Area Sheet. Module 2's "files waiting" label on its own wrapped line.
+- `data.require_validated` raises `NotValidated` when a received schedule of the selection is not in the validated
+  Sch20RC7; called by `prepare.prepare`, `info.load` and `cotton.plots`; `page_common.warn_not_validated` shows it.
+- Module 8: `report.strip_credits` on every save + the tool leaves "Developed by" cells out of the templates
+  (rebuilt); `Report.sheets` = sheet names only; pages 8.2 – 8.4 = Season card, Generate, *Open file*, *Open folder*,
+  status (`components.open_file`); `rc7.load_saved` + 8.1 page shows it; `NOT_SAVED` columns dropped from the screen
+  tables too. Module 3 `service.load_saved / saved_on` and the page shows saved tables until a tile is clicked.
+- Checked the output fields cell by cell against the reference sheets (scratch `cmp_fields.py`): every text cell,
+  merge, width, hidden column, print area, page set-up and header / footer equal; only data-driven rows differ.
+- Module 9: registry line and `modules/placeholder_page.py` removed.
+
+**Files** `krishi_soft/ui/home.py`, `ui/table.py`, `ui/form_grid.py`, `ui/components.py`, `core/inbox.py` (new),
+`core/paths.py`, `config.toml`, `modules/registry.py`, `modules/placeholder_page.py` (deleted),
+`m01_master_list/service.py`, `m02_import_schedules/service.py`, `m02_import_schedules/page.py`,
+`m03_control_register/service.py`, `m03_control_register/page.py`, `m07_estimates/data.py`, `prepare.py`, `info.py`,
+`cotton.py`, `page_common.py`, `page_prepare.py`, `page_info.py`, `m08_status_report/rc7.py`, `page_rc7.py`,
+`report.py`, `page_reports.py`, `tools/make_status_report_model.py`, `resources/status_*`; tests `test_core.py`,
+`test_m01_master_list.py`, `test_m03_to_m06.py`, `test_m07_estimates.py`, `test_m07_cotton.py` (fixtures: every
+received schedule validated), `test_m08_rc7.py`, `test_m08_report.py`; README.
+
+**Verification**: 65 tests pass. App at 1280 × 720 (sandbox TN 2025-26): Home tiles wrap "Jammu & Kashmir" and the
+font grows with the window (9 pt at 1280 × 720, 16 pt at 1900 × 1000); Modules 2, 3, 7.2, 8.1 – 8.4 without a page
+scroll bar (7.1 keeps a 4 px one from its crop selector); 7.1 BD red row; 7.1 Submit on 0311 refused with "9 received
+schedule(s) of 0311 are not validated"; Module 3 and 8.1 – 8.4 show the saved results on arrival.
+
+## 2026-12-01 — Module 8: Annex-XXV name and the REJ rule settled
+
+**Decision** (owner): the ICS vs CES yield sheet is called **Annex-XXV**, template the reference "Annex-XXV" sheet;
+the cleaning script's REJ rule is meant to set REJ to 0 on every row.
+
+**Design** Both match what was built — no code change. The reference books with a sheet named exactly *Annex-XXV*
+are English-only (`1Annexures.xlsx`: typed Puducherry 2015-16 values; `1Annexures(Eng).xlsx` / `- P`: linked to a
+*Common* sheet); the bilingual `1Annexures(Bi).xlsx` (source of Annex-XIX … XXIV) has the same table, same columns
+and blocks, as *Annex-XXV(S1)*, which remains the template of the output sheet *Annex-XXV*. README §8 F34 and F36 no
+longer open questions.
+
+**Files** README §8 (F34, F36).
+
+## 2026-12-01 — Home: state tiles aligned top left
+
+**Request** (owner): "all the state name tiles should be aligned to the top and left of the window".
+**Design** The 70 % tile grid is placed at the top left of its area (`place(anchor="nw")`, pulled back by the tiles'
+own gap so the first tile lines up with the *Select a State* heading and the cards above) instead of centred; size,
+wrapping and font fitting unchanged.
+**Files** `krishi_soft/ui/home.py`; README §5 Home.

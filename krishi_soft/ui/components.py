@@ -68,6 +68,15 @@ def open_folder(path: Path, create: bool = False) -> None:
     os.startfile(path)          # Windows
 
 
+def open_file(path: Path) -> None:
+    """Open a saved file in its program (an .xlsx in Excel)."""
+    path = Path(path)
+    if not path.exists():
+        messagebox.showwarning("File not found", f"{path}\ndoes not exist yet.")
+        return
+    os.startfile(path)          # Windows
+
+
 def show_error(title: str, err: BaseException) -> None:
     messagebox.showerror(title, f"{type(err).__name__}: {err}")
 

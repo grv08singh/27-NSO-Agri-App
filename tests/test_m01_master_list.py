@@ -32,6 +32,18 @@ def test_import_derives_columns_and_skips_wrong_year(sandbox):
     assert repo.masterlist_years() == ["2025-26"]
 
 
+def test_imported_files_move_to_processed(sandbox):
+    write_excel(sandbox / "Import_MasterList" / "no year.xlsx", {"S": [ml_row()]})
+    (sandbox / "Import_MasterList" / "TN").mkdir()
+    rep = _import(sandbox, {"S": [ml_row()]}, name="TN/ML_TN_2025-26.xlsx")
+    done = list((sandbox / "Import_MasterList" / "_Processed").rglob("*.xlsx"))
+    assert [p.relative_to(p.parents[1]).as_posix() for p in done] == ["TN/ML_TN_2025-26.xlsx"]   # sub-folder kept
+    assert [f.name for f in service.input_files()] == ["no year.xlsx"]       # not read: stays to be fixed
+    assert any("moved to" in m for m in rep.messages)
+    rep = _import(sandbox, {"S": [ml_row()]}, name="TN/ML_TN_2025-26.xlsx")   # same name again: kept apart
+    assert len(list((sandbox / "Import_MasterList" / "_Processed").rglob("ML_TN_2025-26*.xlsx"))) == 2
+
+
 def test_reimport_keeps_timestamps_of_unchanged_rows(sandbox):
     _import(sandbox, {"S": [ml_row()]})
     ts = repo.load_masterlist("Tamil Nadu", "2025-26").TIMESTAMP.iloc[0]

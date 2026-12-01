@@ -110,7 +110,7 @@ def cotton_data(sandbox):
     first_a = ml.index[ml["CROPCODE"] == "1211"][0]
     rc7.loc[first_a, "STAGIN"] = "3"                                       # one lost A plot
     repo.save(rc7, repo.schedule_table_file(ST, YR, "Sch20RC7"))
-    repo.save(rc7.drop(index=first_a), repo.schedule_table_file(ST, YR, "Sch20RC7", stage="validated"))
+    repo.save(rc7, repo.schedule_table_file(ST, YR, "Sch20RC7", stage="validated"))       # Module 6: all passed
     picks = []
     for k, (u, ok) in enumerate(zip(ml["UID"], cot)):
         if not ok or u == ml.at[first_a, "UID"]:

@@ -28,6 +28,7 @@ class GridTable(tk.Frame):
         self.size, self.max_width = size, max_width
         self.widgets: dict[str, tk.Widget] = {}
         self.vars: dict[str, tk.StringVar] = {}
+        self.row_widgets: dict[int, list[tk.Widget]] = {}
         self._font = tkfont.Font(family=FONT, size=size)
         self._bold = tkfont.Font(family=FONT, size=size, weight="bold")
 
@@ -35,13 +36,14 @@ class GridTable(tk.Frame):
     def build(self, rows: list[list[Cell]], widths: list[int] | None = None) -> None:
         for w in self.winfo_children():
             w.destroy()
-        self.widgets, self.vars = {}, {}
+        self.widgets, self.vars, self.row_widgets = {}, {}, {}
         widths = widths or self._widths(rows)
         for r, row in enumerate(rows):
             c = 0
             for cell in row:
                 w = sum(widths[c:c + cell.span]) + 2 * (cell.span - 1)
                 widget = self._cell(cell, w)
+                self.row_widgets.setdefault(r, []).append(widget)
                 widget.grid(row=r, column=c, columnspan=cell.span, sticky="nsew", padx=(0, 1), pady=(0, 1))
                 if cell.key:
                     self.widgets[cell.key] = widget
@@ -80,6 +82,15 @@ class GridTable(tk.Frame):
         return tk.Label(self, text=cell.text, width=width, background=bg, foreground=fg, font=font,
                         anchor="center" if cell.kind == "title" else cell.anchor, justify="center",
                         wraplength=px, padx=3, pady=2)
+
+    def tint_row(self, r: int, background: str, foreground: str | None = None) -> None:
+        """Colour every cell of row r (0 = the first row given to build), e.g. a district to look at in red."""
+        for w in self.row_widgets.get(r, []):
+            w.configure(background=background)
+            if isinstance(w, tk.Entry):
+                w.configure(highlightbackground=background)
+            if foreground:
+                w.configure(foreground=foreground)
 
     # ---------------------------------------------------------------- values
     def get(self, key: str) -> str:

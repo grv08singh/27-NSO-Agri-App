@@ -7,7 +7,7 @@ from typing import Callable
 
 import pandas as pd
 
-from krishi_soft.core import lookups, paths, repo
+from krishi_soft.core import inbox, lookups, paths, repo
 from krishi_soft.core.codes import clean, crop4, crop_cd, pad, strip_zeros
 from krishi_soft.core.csv_store import write_csv_atomic
 from krishi_soft.core.log import get_logger
@@ -27,11 +27,21 @@ Progress = Callable[[int, int, str], None]
 
 
 def input_files() -> list[Path]:
+    """Master List files waiting in the drop folder (not the ones already imported: core/inbox)."""
+    return inbox.waiting(paths.import_masterlist_dir(), paths.import_patterns("masterlist"))
+
+
+def _move_imported(files: list[Path], rep: RunReport) -> None:
+    """The files that were read go to the drop folder's processed sub-folder (not imported again); a file that
+    could not be read stays for the user to fix."""
+    if not files:
+        return
     root = paths.import_masterlist_dir()
-    if not root.exists():
-        return []
-    files = {f for pat in paths.import_patterns("masterlist") for f in root.rglob(pat)}
-    return sorted(f for f in files if f.is_file() and not f.name.startswith("~$"))
+    moved, problems = inbox.move_processed(files, root)
+    for p in problems:
+        rep.warning(p)
+    if moved:
+        rep.messages.append(f"{len(moved)} imported file(s) moved to {paths.processed_dir(root)} (not imported again)")
 
 
 def _prepare_sheet(sheet, expected: str, rep: RunReport, rel: str) -> pd.DataFrame:
@@ -70,7 +80,7 @@ def import_master_lists(progress: Progress | None = None) -> RunReport:
         rep.error(f"no Master List files found in {paths.import_masterlist_dir()}")
         return rep
     root = paths.import_masterlist_dir()
-    sheet_rows, frames = [], []
+    sheet_rows, frames, read_ok = [], [], []
     checked: set[tuple[str, str]] = set()                     # (STATE code, YEAR) of the files read
     for i, f in enumerate(files, 1):
         rel = str(f.relative_to(root))
@@ -87,6 +97,8 @@ def import_master_lists(progress: Progress | None = None) -> RunReport:
             continue
         if not sheets:
             rep.error("no sheet with a Master List header (YEAR, SEASONCODE, CROPCODE)", FILE=rel, YEAR=expected)
+        else:
+            read_ok.append(f)
         n_file = len(rep.issues)
         _check_file(sheets, rel, rep)
         for s in sheets:
@@ -110,6 +122,7 @@ def import_master_lists(progress: Progress | None = None) -> RunReport:
     good = [d for d in frames if not d.empty]
     if not good:
         _save_errors(rep, checked, lookups.load_state_info())
+        _move_imported(read_ok, rep)
         rep.save_issues("masterlist_errors")
         return rep
 
@@ -126,6 +139,7 @@ def import_master_lists(progress: Progress | None = None) -> RunReport:
     _update_district_info(allrows, state_info, rep)
     rep.summary["Saved"] = _save(allrows, state_info)
     _save_errors(rep, checked, state_info)
+    _move_imported(read_ok, rep)
     rep.save_issues("masterlist_errors")
     log.info("Master List import: %s files, %s rows, %s issues", len(files), len(allrows), len(rep.issues))
     return rep

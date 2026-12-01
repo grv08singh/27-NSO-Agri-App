@@ -65,10 +65,10 @@ All folder and file names below come from **`config.toml`** (§2.1); the code ne
 │   │   ├── office.py               #   Excel -> PDF through PowerShell COM (7.4)
 │   │   ├── schedule_rules.py       #   field-sync rules (WEIGHT->QTYG …) shared by M5 & M6
 │   │   ├── report.py               #   RunReport: summary tables + ERROR/WARNING lines, saved to z99_logs
+│   │   ├── inbox.py                #   files waiting in a drop folder; imported ones moved to its _Processed/
 │   │   └── log.py                  #   app logger -> logs/krishi_soft.log
 │   ├── modules/
 │   │   ├── registry.py             # ordered ModuleSpec list -> builds the workspace left pane
-│   │   ├── placeholder_page.py     # page for modules not yet specified (9)
 │   │   ├── m01_master_list/        # reader.py (sheets, headers) + checks.py (Master List rules) + service.py   (UI = Home page)
 │   │   ├── m02_import_schedules/   # mdb_reader.py + excel_reader.py (stub) + service.py + page.py
 │   │   ├── m03_control_register/   # service.py + page.py
@@ -77,7 +77,9 @@ All folder and file names below come from **`config.toml`** (§2.1); the code ne
 │   │   ├── m06_validation/         # rules.py (rule registry) + service.py + page.py
 │   │   ├── m07_estimates/          # 7.1-7.4: calc.py (Access port), prepare/info/ttest/confidential.py,
 │   │   │                           #   data.py, store.py, excel.py, selection.py, page_*.py
-│   │   └── m08_rc7/                # cleaning.py (port of the RC7 cleaning script) + service.py + page.py
+│   │   └── m08_status_report/      # 8.1 rc7.py + rc7_cleaning.py (RC7 cleaning script) + page_rc7.py;
+│   │                               #   8.2-8.4 report_model.py, status_sheets.py, inputs.py, report.py,
+│   │                               #   charts.py, page_reports.py (formulas evaluated by core/xlcalc.py)
 │   └── ui/
 │       ├── theme.py                # agriculture theme: palette, ttk styles, drawn FieldBanner / leaf / icon
 │       ├── main_window.py          # Tk root: Home <-> Workspace frames, status bar, run_task()
@@ -88,15 +90,20 @@ All folder and file names below come from **`config.toml`** (§2.1); the code ne
 │       ├── tickgrid.py             # TickGrid: tick boxes in columns (crop choices of Modules 4, 6, 7)
 │       ├── scaling.py              # one scale factor for screen size + Windows scaling, px() (§5.2)
 │       ├── scroll.py               # FitScroll page holder + one mouse-wheel handler (§5.2)
-│       ├── components.py           # styles, tile_button, ReportView/report_dialog, open_folder
+│       ├── components.py           # styles, tile_button, ReportView/report_dialog, open_folder, open_file
 │       └── worker.py               # run_in_thread(): background jobs, results via root.after()
 ├── tools/create_shortcut.ps1       # creates the double-click Krishi-Soft.lnk shortcuts
 ├── tools/make_lgd_villages.py      # builds a00_common_db/lgd_villages.csv.gz from the DGCES mapping (Module 2)
 ├── resources/as20.docx             # Schedule 2.0 print template (copied from test-data/06_…)
 ├── resources/krishi_soft.ico       # app / shortcut icon
 ├── resources/cotton_estimate_template.xlsx  # layout of the cotton workbook (tools/make_cotton_template.py)
+├── resources/status_report_model.json.gz   # 8.2 / 8.3: formulas of the NSO report workbooks (tools/make_status_report_model.py)
+├── resources/status_tables_template.xlsx    # 8.2: layout of Tables.xlsx
+├── resources/status_annexures_template.xlsx # 8.3: layout of Annexures.xlsx
 ├── Import_MasterList/              # INPUT drop folder for Module 1 (*.xlsx, *.xls, *.csv)
+│   └── _Processed/<YYYY-MM-DD_HHMMSS>/…   # files already imported (moved here, not imported again)
 ├── Import_Schedules/               # INPUT drop folder for Module 2 (*.mdb, *.accdb; Excel later)
+│   └── _Processed/<YYYY-MM-DD_HHMMSS>/…   # files already imported
 ├── artifacts/                      # ALL app-generated data (git-ignored except a00_common_db)
 │   ├── a00_common_db/              #   crop_info.csv, district_info.csv, state_info.csv (auto-built, editable), lgd_villages.csv.gz
 │   ├── a01_MasterList_db/<State>/ML_<YYYY-YY>.csv
@@ -108,7 +115,8 @@ All folder and file names below come from **`config.toml`** (§2.1); the code ne
 │   ├── a06_validation/<State>/<YYYY-YY>/validated/…, validation_failed.csv
 │   ├── a07_Estimates/<State>/<YYYY-YY>/<Season Name>/<Crop_cd>_<Season Name>_<Crop_Nm>.xlsx,
 │   │                                   All_Est_Values.csv, CropWise_District_Area.csv, All_Crops.csv
-│   ├── a08_RC7/<State>/<YYYY-YY>/<Season Name>_RC7.csv   (Module 8; Central + State rows)
+│   ├── a08_Generated_RC7/<State>/<YYYY-YY>/<Season Name>/RC7.csv (8.1), Tables.xlsx (8.2),
+│   │                                   Annexures.xlsx (8.3), Charts.xlsx (8.4)
 │   └── z99_logs/                   #   <timestamp>_masterlist_errors.csv, _schedule_import_errors.csv
 ├── logs/krishi_soft.log            # application log (git-ignored)
 ├── tests/                          # pytest: each test runs on its own temp config + folders
@@ -121,9 +129,9 @@ All folder and file names below come from **`config.toml`** (§2.1); the code ne
 
 | Section | Keys | Meaning |
 |---|---|---|
-| `[folders]` | `import_masterlist, import_schedules, artifacts, resources, logs` | top-level folders; relative paths resolve against the folder holding `config.toml`; absolute paths are allowed (e.g. a shared drive) |
-| `[artifacts]` | `common_db, masterlist_db, imported_schedules, control_register, nr, schedule_print, validation, estimates, rc7, run_reports` | sub-folders of `artifacts` |
-| `[files]` | `crop_info, ml_errors, lgd_villages, district_info, state_info, masterlist ({year}; {state} optional), control_register, cr_ro ({season},{sample}), cr_crop ({season},{sample}), central_nr ({crop}), state_nr ({crop}), nr_season_dir ({season}), validated_dir, validation_failed, ignored_errors, all_est_values, district_area, crop_workbook ({crop_cd},{season_name},{crop_nm}), crop_pdf ({crop_cd},{season_name},{crop_nm}), all_crops, rc7_out ({season}), edit_log, schedule_docx ({uid}), schedule_template, cotton_template, app_log` | file names / patterns |
+| `[folders]` | `import_masterlist, import_schedules, processed, artifacts, resources, logs` | top-level folders; relative paths resolve against the folder holding `config.toml`; absolute paths are allowed (e.g. a shared drive). `processed` = the sub-folder of each drop folder that imported files are moved to (F37) |
+| `[artifacts]` | `common_db, masterlist_db, imported_schedules, control_register, nr, schedule_print, validation, estimates, status_report, run_reports` | sub-folders of `artifacts` |
+| `[files]` | `crop_info, ml_errors, lgd_villages, district_info, state_info, masterlist ({year}; {state} optional), control_register, cr_ro ({season},{sample}), cr_crop ({season},{sample}), central_nr ({crop}), state_nr ({crop}), nr_season_dir ({season}), validated_dir, validation_failed, ignored_errors, all_est_values, district_area, crop_workbook ({crop_cd},{season_name},{crop_nm}), crop_pdf ({crop_cd},{season_name},{crop_nm}), all_crops, rc7_out, tables_xlsx, annexures_xlsx, charts_xlsx, status_model, status_tables_template, status_annexures_template, edit_log, schedule_docx ({uid}), schedule_template, cotton_template, app_log` | file names / patterns |
 | `[import]` | `masterlist_patterns, schedule_patterns` | which files the import buttons pick up |
 
 To run against another data location, copy `config.toml`, edit it, and start with
@@ -238,7 +246,8 @@ State workspace                                               │
   top bar:  ⟵ Home   Year ▼   State ▼   (changeable on every page)
   left pane: 2 Import Schedules · 3 Control Register · 4 Generate NR · 5 View/Edit ·
              6 Validate · 7 Crop Estimates (7.1 Prepare Estimate · 7.2 Information Accompanying ·
-             7.3 T-test · 7.4 Confidential Sheet) · 8 RC7 Preparation · 9 Module 9
+             7.3 T-test · 7.4 Confidential Sheet) · 8 Status Report (8.1 RC7 Preparation · 8.2 Tables ·
+             8.3 Annexures · 8.4 Charts)
   status bar: current task + progress bar
 ```
 
@@ -248,12 +257,20 @@ State workspace                                               │
     are errors it is headed in red **"Master List has errors"**. Refreshes years and tiles.
   - 24 state tiles = first 24 rows of `state_info.csv` by `HOME_ORDER`; a tile is clickable only if
     `<State>/ML_<Year>.csv` exists. Clicking opens the workspace for that state.
+  - The tile grid takes **70 % of the width and of the height** left for it, **aligned to the top and left** under the *Select a State* heading (`home.TILE_AREA`; owner, 2026-12-01); a long
+    state name **wraps inside its tile** ("Jammu & / Kashmir") and the tiles' font is the **largest bold size
+    (16 → 7 pt) at which every name fits** its tile (`home.fit_tile_font`, re-done when the window is resized).
+    Fonts are in points, so the size follows the Windows scaling, the screen resolution and the window size (F40).
 - **Workspace** (`ui/main_window.py`): State dropdown lists only states with a Master List for the
   chosen year; changing Year/State calls `refresh()` on every open module page.
 - One main window; Home and Workspace are frames swapped with `tkraise()`; the Schedule view in
   M5 is a frame inside the M5 page (Back returns to the search results).
 - **Open input folder** (Home: `Import_MasterList/`, Module 2: `Import_Schedules/`) creates the folder when it
-  does not exist yet, then opens it (`components.open_folder(path, create=True)`).
+  does not exist yet, then opens it (`components.open_folder(path, create=True)`). Files already imported are in its
+  `_Processed/` sub-folder (F37).
+- **Saved results are shown, not rebuilt** (F39): on arrival and when a season is chosen, Module 3 shows the tables
+  saved for that season, 8.1 shows the season's `RC7.csv`, and 8.2 – 8.4 say when their workbook was saved (with
+  *Open file*); the tile / Generate button always builds them again from the latest data.
 
 ### 5.2 Screen size and Windows scaling — `ui/scaling.py`, `ui/scroll.py`
 
@@ -271,7 +288,12 @@ did not). Now (finding F28):
    a holder that fills the window when there is room (tables grow) and keeps the page's own size, with scroll
    bars, when there is not. One mouse-wheel handler scrolls the nearest scrollable area under the pointer
    (tables and drop-downs scroll themselves; *Shift* + wheel scrolls sideways).
-3. The window opens maximised; its normal size and every dialog (report window) are limited to the screen's work
+3. **A wide table scrolls inside its own box** (`ui/table.DataFrameTable`, F40): the table asks its page for at
+   most 480 design pixels of width (`REQ_W`) — it still fills the room the page gives it — and shows the remaining
+   columns with its own horizontal scroll bar, so a table with many columns (Module 2's report, 7.1's BD / reports,
+   8.1's RC7) never makes the page wider than the window. The 7.1 Area Sheet and the 7.2 form scroll in their own
+   frame (`ScrollFrame`).
+4. The window opens maximised; its normal size and every dialog (report window) are limited to the screen's work
    area (`fit_geometry`); minimum size 720 × 460 design pixels. dpi awareness: Windows 8.1+ API, with the
    Vista / 7 one as fallback (no blurry bitmap stretching).
 
@@ -307,8 +329,12 @@ tabs *Errors & warnings*, *Sheets read* (file, sheet, rows read / imported / not
 (state, year, new / updated / unchanged rows). If anything was rejected the window is headed in red
 **"Master List has errors"**; the lines (`LEVEL, FILE, SHEET, ROW, YEAR, ERROR`) are also saved as
 `artifacts/z99_logs/<timestamp>_masterlist_errors.csv`.
-**Input** Every `*.xlsx / *.xls / *.csv` in `Import_MasterList/` (recursive). Samples: `test-data/01_Master List/`.
-*Open input folder* creates `Import_MasterList/` when it does not exist. `.xlsx` cells are read as Excel shows them
+**Input** Every `*.xlsx / *.xls / *.csv` in `Import_MasterList/` (recursive, without its `_Processed/` sub-folder).
+Samples: `test-data/01_Master List/`. *Open input folder* creates `Import_MasterList/` when it does not exist.
+**After the import every file that was read** (it had a sheet with a Master List header) **is moved to
+`Import_MasterList/_Processed/<YYYY-MM-DD_HHMMSS>/`** keeping its sub-folders (`core/inbox.py`, F37), so the same file
+is not imported again; a file that could not be read (no year in its name, unreadable, no header) stays for the
+user to fix. A file open in Excel cannot be moved: a warning names it. `.xlsx` cells are read as Excel shows them
 (number formats applied, so a code `5` formatted `00` is read `05`).
 
 **Process** (`reader.py` → `service.py`)
@@ -375,7 +401,11 @@ Module 2 fills them); `artifacts/a01_MasterList_db/<State>/Import_ML_errors.csv`
 **Purpose** Import Schedule 2.0 data: one `Sch20RC7` row per schedule plus its block-wise rows.
 **UI** Workspace → Module 2 page → tile *Import Schedules* → report per file/table/state/year. *Open input folder*
 creates `Import_Schedules/` when it does not exist.
-**Input** `Import_Schedules/*.mdb` (sample `test-data/02_ics/NSSAS2025.mdb`); Excel = later (`excel_reader.py` stub raising `NotImplementedError`).
+**Input** `Import_Schedules/*.mdb` (sample `test-data/02_ics/NSSAS2025.mdb`; recursive, without `_Processed/`); Excel = later (`excel_reader.py` stub raising `NotImplementedError`).
+**After the import** a file whose schedules were **all saved** is moved to `Import_Schedules/_Processed/<YYYY-MM-DD_HHMMSS>/`
+(F37); a file that could not be read, or with schedules of a state / year that has no Master List yet (not imported,
+step 6), stays so it can be imported once the Master List is there. The page shows the number of files waiting on its
+own line under the tile (a long path wraps).
 
 **Process**
 1. `mdb_reader.py`: **copy the `.mdb` to a temp folder and open the copy** (opening an `.mdb`
@@ -426,7 +456,9 @@ one column, e.g. `331 COIMBATORE`, `0311 JOWAR_UI`):
   measures, TOTAL row last; name = Master List CROPNAME so `JOWAR_UI` / `JOWAR_IR` stay apart).
 
 A tile click always rebuilds the register (picks up new imports). Changing the season re-filters the
-current view instantly; changing Year/State reloads the season list and clears the tables. + *Open folder*.
+current view instantly. **On arrival, on a Year / State change and on a season change before any tile click, the
+tables saved for that season are shown** (`service.load_saved`: *Control Register (CR)* files, else *Crop-Wise CR*),
+with the date they were saved — no rebuild (F39); nothing saved → empty tables. + *Open folder*.
 **Input** Master List (M1) + `Sch20RC7.csv` (M2) of the selected state/year.
 
 **Process** (`build_cr_rc7()` is reused by Module 4)
@@ -643,14 +675,16 @@ sample, no crop). **Ticking a crop code (not cotton) leaves only the codes of th
 not ticked, the user ticks the ones wanted; unticking every box shows all codes again** (finding F32). Cotton:
 ticking a cotton code ticks all cotton codes and hides the rest (see *Cotton* below); leaving cotton unticks the
 samples cotton had ticked. Status / warnings and the result line sit at the bottom next to *Information
-Accompanying ⟶*. The pages follow the Access screens in the same order, each tab with a **NEXT** button
+Accompanying ⟶*. **Submit is refused until every received schedule of the selection is validated** (Module 6;
+`data.require_validated`, E21): the page says, in red and in a warning box, how many schedules of which crop code
+and sample are still to validate. The pages follow the Access screens in the same order, each tab with a **NEXT** button
 (tabs stay disabled until their step is reached; editing the area sheet afterwards disables the report tabs
 until NEXT is pressed again):
 
 | Tab | Access object | Content |
 |---|---|---|
-| Basic Data (BD) | form `estimate` ("ESTIMATE BD") | SEASON, CROP, CROPNAME, SAMPLE, STATE, DISTRICT, DISTRICTNAME, O/S, EXPT, INSPSTATE, REJ, NETWEIGHT, SEED, irr, FERT, MANR, PEST, COND, AFF, the form's AFF / COND check (FALSE: AFF 0 with COND 3/4, or AFF > 0 with COND 1/2), VALIDATED, USED |
-| Area Sheet ✎ | form `area estimate` | "PLEASE CHECK AREA FOR LATEST AREA UPDATION"; Driage ratio, Recovery ratio, Conversion factor (crop_info — one value for every district: shown only in these boxes, applied to every row, 0 for merge dist code 1), Prepared by; one row per district **with harvested experiments**: CROPCODE, DISTRICT code, DISTRICT NAME, area, EXPT, merge dist code, merge district name (no ratio columns) — area, merge dist code and merge district name are white entry boxes, editable straight away (one click). The area is fetched from `CropWise_District_Area.csv` for CROPCODE + DISTRICT (codes read with their leading zeros restored: 311 → 0311, 5 → 05). Leaving a merge dist code fills the merge district name (still editable). The Excel sheet *Area* has the three ratios once in its header. NEXT = calculate |
+| Basic Data (BD) | form `estimate` ("ESTIMATE BD") | SEASON, CROP, CROPNAME, SAMPLE, STATE, DISTRICT, DISTRICTNAME, O/S, EXPT, INSPSTATE, REJ, NETWEIGHT, SEED, irr, FERT, MANR, PEST, COND, AFF, the form's AFF / COND check (FALSE: AFF 0 with COND 3/4, or AFF > 0 with COND 1/2), VALIDATED, USED. **A rejected schedule (REJ = 1) is shown in red** (`prepare.rejected`) |
+| Area Sheet ✎ | form `area estimate` | "PLEASE CHECK AREA FOR LATEST AREA UPDATION"; **a district with fewer than 4 analysed experiments (EXPT < 4) is shown in red** (`prepare.few_experiments`, legend under the heading); Driage ratio, Recovery ratio, Conversion factor (crop_info — one value for every district: shown only in these boxes, applied to every row, 0 for merge dist code 1), Prepared by; one row per district **with harvested experiments**: CROPCODE, DISTRICT code, DISTRICT NAME, area, EXPT, merge dist code, merge district name (no ratio columns) — area, merge dist code and merge district name are white entry boxes, editable straight away (one click). The area is fetched from `CropWise_District_Area.csv` for CROPCODE + DISTRICT (codes read with their leading zeros restored: 311 → 0311, 5 → 05). Leaving a merge dist code fills the merge district name (still editable). The Excel sheet *Area* has the three ratios once in its header. NEXT = calculate |
 | Intermediate Table | report `INTERMEDIATE TABLE` | header (year, crop, STATE, driage ratio, season, sample, prepared by, recovery ratio); DISTRICT, +, DISTRICT (merged), EXPT, Average Yield, CCF, Average Yield (dry), AREA, Avy*Area, TOTAL; WEIGHTED AVERAGE YIELD = Σ Avy*Area / Σ AREA |
 | Variance | report `variance` | columns (1) District … (14) Σ(yik)²/ni with the column numbers, TOTAL= row |
 | % S.E. | report `%se` | CALCULATION OF (%) S.E.: Sb2, Sw2, Sb2−Sw2, Variance, Variance (dry), SE, % SE — formula, the formula with the values, result |
@@ -705,7 +739,8 @@ that were appended twice or edited in the accdb after the estimate).
 
 **UI** the Module 6 selection panel: **Season** (radio buttons) · **Sample** (tick boxes, one or both) · **Crop** in its
 own box (2-digit crops with CROP_NM and their 4-digit codes, radio buttons — one crop, as the form is per crop) ·
-**Submit** (a season, a sample and a crop are required; the first season is selected when the page opens). The page
+**Submit** (a season, a sample and a crop are required; the first season is selected when the page opens; **refused,
+with the same message as 7.1, until every received schedule of the crop and sample(s) is validated** — E21). The page
 description starts with **"Not for Cotton"** (cotton runs as a whole from 7.1). Then the form
 **exactly as its print `test-data/04_estimate/IA.pdf`** on one scrolling page — the same boxes, captions, colours
 and places (`info.layout()` → `core.cells.Form`, 52 equal columns × 32 rows, drawn by `FormSheet`): title;
@@ -892,7 +927,15 @@ Information Accompanying ✎ · T-test · Confidential ✎*, each with NEXT.
 - `All_Crops.csv`: the row **SAMPLE_CODE 4, SAMPLE Combined** (ID `33_2025-26_1_4_12`) with the estimate, T-test,
   IA_<count>, dates, prepared by, remarks, METHOD, PICKING, GINNING_RATIO.
 
-### Module 8 — RC7 Preparation  `m08_rc7/`
+### Module 8 — Status Report  `m08_status_report/`
+
+Four sub-modules, each with the Module 6 Season card (**first season selected when the page opens**), one tile and
+*Open folder* (the season's folder `artifacts/a08_Generated_RC7/<State>/<YYYY-YY>/<Season Name>/`). Clicking
+*8 Status Report* opens 8.1. 8.1 → 8.2 / 8.3 → 8.4 build on each other's files. **A result saved before for the
+season is found on arrival / season change and not built again** (8.1 shows it; 8.2 – 8.4 offer it) — the tile
+builds it again (F39). **No "Developed by" line in any Module 8 workbook** (F38).
+
+#### 8.1 RC7 Preparation  `rc7.py`, `rc7_cleaning.py`, `page_rc7.py`
 
 **Purpose** Prepare the RC7 of a season: the imported Sch20RC7 with NEXP, NEXNR and CONFAC filled in, then cleaned
 with the owner's RC7 cleaning script (`test-data/11_RC7_Cleaning_Script/01_RC_Cleaning_Script.py`).
@@ -900,8 +943,10 @@ with the owner's RC7 cleaning script (`test-data/11_RC7_Cleaning_Script/01_RC_Cl
 **UI** the Module 6 selection panel, Season card only (radio buttons, `SEASONCODE · SEASONNAME`; **the first season
 is selected when the page opens**) + tile **Generate RC7** + *Open folder*. Below: a status line (files saved +
 warnings) and tabs **Crop summary** (per sample and crop: NEXP, RECEIVED, NEXNR, CONFAC and the estimate it came
-from) and **Central RC7 (n)** / **State RC7 (n)** (the saved tables; they scroll inside the tab). Changing the season
-clears the result.
+from) and **Central RC7 (n)** / **State RC7 (n)** (the saved tables, **without EXPTID and SRL**; they scroll inside
+the tab). **On arrival and when a season is chosen, the season's saved `RC7.csv` is shown** (`rc7.load_saved`: one tab
+per `ST`, the crop summary rebuilt from its NEXP / NEXNR / CONFAC columns, estimate column "(saved RC7.csv)") with the
+date it was saved; *Generate RC7* builds it again (F39).
 
 **Input** `a01_MasterList_db/<State>/ML_<Year>.csv`, `a02_imported_Schedules/<State>/<Year>/Sch20RC7.csv` (the
 imported one, as the brief says, not the Module 6 validated copy) and
@@ -921,26 +966,89 @@ crop `CROP`:
    UPDATED_ON. Rounded to 4 decimals (e.g. 10000 × 0.93 = 9300).
 5. `cleaning.clean_rc7(rows, state_cd, season_cd, st_cd, year)` — the script's rules, ported unchanged (verified
    identical on the 1,887 Tamil Nadu rows, all four season × sample runs): drop duplicates, all numeric, keep STAT
-   = state, SESON = season, ST = sample; `YR` = 2026 for 2025-26 (as Module 2 stores it); CROP 55 → 12, 57 → 56,
+   = state, SESON = season, ST = sample; `YR` = **2025 for 2025-26 (the start year, as in the NSO RC-7 data of
+   the reference State Details file — F34)**; CROP 55 → 12, 57 → 56,
    52 → 14; the REJ, RSV, REXML, CFC, RCSSN, EQS*, QTYG / QTYP, E13, E14, AFFECT, NIRR / IRR, COD* / QT*, FERTC
    rules; every "lost" column blank when STAGIN = 3.
 
 The crop counted in steps 1 – 3 is the **cleaned** CROP: the script's merge (55 → 12, 57 → 56, 52 → 14) is applied
 to RC7 CROP and Master List CROP_CD first, so a merged crop (cotton A + B) gets one NEXP for all its rows (F34).
 
-**Output** `artifacts/a08_RC7/<State>/<YYYY-YY>/<Season Name>_RC7.csv` — e.g. `KHARIF_RC7.csv`: **one file per
-season with the Central rows, then the State rows** (owner, 2026-12-01; each sample is cleaned separately, as the
+**Output** `artifacts/a08_Generated_RC7/<State>/<YYYY-YY>/<Season Name>/RC7.csv` (owner, 2026-12-01; first
+`a08_RC7/<State>/<Year>/<Season>_RC7.csv`) — **one file per season with the Central rows, then the State rows** (owner; each sample is cleaned separately, as the
 script cleans one ST at a time, and the results are stacked; the screen still shows one tab per sample). Columns = the
 Sch20RC7 layout (`RC … AFFECT` with NEXP, NEXNR, CONFAC filled), **without `EXPTID` and `SRL`** (owner, 2026-12-01;
-both still shown in the on-screen tabs) and without the app's `CROPCODE, UID, TIMESTAMP`;
+not on the screen either since the same day) and without the app's `CROPCODE, UID, TIMESTAMP`;
 values written as text, whole numbers without `.0`, blanks for the script's NaN / None.
 
 **Errors** no Master List; season not in the Master List; no Sch20RC7 imported, or none for the season.
 
-### Module 9 — reserved
+#### How 8.2 and 8.3 work — the NSO report workbooks, evaluated  (F35)
 
-The workspace lists "modules 2 to 9", but Module 9 is not defined. It is registered with `placeholder_page.py` so
-the left pane matches the brief; the owner will provide its details.
+The owner's report workbooks (`test-data/05_annexures/TAMILNADU(RB)-(D)Bilingual/`) are a chain of linked Excel
+files: *CY / PY State Details & Capital-N* (sheets **RC-7** = the RC7 rows — exactly the 59 columns of RC7.csv — and
+**Crops** = state, year, season and crop list with Hindi names) → *RC-7 Tables CYS-1 / CYS-2 / PYS-1 / PYS-2*
+(current / previous year × season 1 / 2: Basicdata, yield, villages, Stdev, %se and Table-Y1(o) … Y13(o)) →
+*7RC-7 TY-series* (Basicdata, cal, Table Y-8(I) / Y-9(I) / Y-10(I)) → *RC-7 TAnnex* (Crops CY / PY, Annex-19 … 24)
+→ the printed books *1Tables S-1* (RC7-Y1 … Y13), *1Tables 8,9,10-Y* (Tab 8 / 9 / 10) and *1Annexures(Bi)* (year,
+Annex-XIX … XXV). The cells are COUNTIFS / SUMIFS / AVERAGEIFS / IF / ROUND / STDEV / FIXED … formulas.
+
+The app keeps **those formulas** and evaluates them:
+- `tools/make_status_report_model.py` copies every formula of the chain (read only) into
+  `resources/status_report_model.json.gz`, with each workbook's link table (`[n]` → book), and copies the layout of
+  the output sheets into `resources/status_tables_template.xlsx` / `status_annexures_template.xlsx` (formula cells
+  emptied; protection and links removed; the reference's *"Developed by: …"* lines left out — F38). Two fixes: TAnnex `Crops CY!B5` (a typed 4) is linked to the season again;
+  Annex-XX's two labels borrowed from the RC-1 / RC-3 annexure books ("(%)", the season name) are written in.
+- `core/xlcalc.py` is a small Excel evaluator (operators, ranges, links, the functions above, Excel's blank / text /
+  error rules, lazy IF).
+- The big row-by-row helper sheets (Basicdata, yield, villages, Stdev, %se, cal) are computed with numpy
+  (`status_sheets.py`), column by column from each column's reference formula (sample, season cell, IRR).
+- `inputs.py` builds the State Details books: **RC-7** = 8.1's RC7.csv of the year, **RC-7(PY)** = RC7.csv of the
+  previous year (same season; missing → no rows + warning); **Crops** from the Master List: STATENAME (upper case),
+  state code, HSTATENAME, YEAR label, SEASONNAME / code / HSEASONNAME, the season's crops in Master List order as
+  RC7 has them after 8.1's merge (cotton A + B = one crop; name = the common part of CROP_NM, e.g. COTTON; Hindi =
+  HCROPNAME without असिंचित / सिंचित / ए / बी), at most 15 (the tables' rows); the previous year uses the same crop
+  list (the annexures put both years side by side by row).
+- Verified (`tests/test_m08_report.py`): fed with the reference State Details data, the model reproduces Excel's
+  cached values of every RC-7 table (CY and PY), TY table and TAnnex annexure — over 8,000 cells checked in the test,
+  all ~45,000 in the development check; the printed books differ only where their cached values are stale.
+- Rows: an output row with formulas is shown when one of them has a value (a number or text with a letter / digit)
+  and hidden otherwise (empty crop / district slots, which the reference author hid by hand); the rows of a
+  vertically merged box follow its first row. Hidden columns stay as in the reference.
+- **Same fields as the reference** (checked cell by cell on TN Kharif 2025-26, 2026-12-01): every text cell, merged
+  range, column width / hidden column, print area, page set-up and header / footer of each output sheet equals its
+  reference sheet; the only differences are the data and the rows shown or hidden by it (more crops in TN Kharif
+  than in the reference Rabi book) and the removed *Developed by* lines.
+
+#### 8.2 Tables  `report.generate_tables`, page `TablesPage`
+
+**UI** Season card + **Generate Tables** + *Open file* (the workbook in Excel) + *Open folder*; a status line (file
+saved, number of sheets, warnings). **No workbook data on the screen** (owner, 2026-12-01). On arrival / season
+change an existing `Tables.xlsx` of the season is offered: "saved on <date> — Open file to see it, or Generate
+Tables to build it again" (F39). **Output** `Tables.xlsx`: RC7-Y1 … RC7-Y7, Tab 8, Tab 9, Tab 10, RC7-Y11,
+RC7-Y12, RC7-Y13, Table Y-8(I), Table Y-9(I), Table Y-10(I) — layout, fonts, merges, widths and print set-up of the
+reference sheets. Check: Kharif 2025-26 TN, RC7-Y1 all crops 640 planned, 587 checked at harvest (91.72 %) — the
+same as Module 3's Control Register.
+
+#### 8.3 Annexures  `report.generate_annexures`, page `AnnexuresPage`
+
+**UI** as 8.2 with **Generate Annexures** (no data on the screen). **Output** `Annexures.xlsx`: Annex-XIX … Annex-XXIV (bilingual, from the
+TAnnex chain: this year and the previous year side by side) + **Annex-XXV** — the layout of the reference
+*Annex-XXV(S1)* (ICS vs CES, typed by hand in Excel) filled from Module 7's `All_Crops.csv` of the **five years**
+ending with the selected one: per crop the rows CENTRAL / STATE / POOLED with ICS yield and %SE (POOLED = the
+Pooled estimate, or the Combined one for cotton), and in the crop's merged boxes CES yield, CES %SE and ∆% =
+(ICS Pooled − CES) × 100 / CES, 2 decimals ("POOLED ONLY"). Years: block 1 = year (left) and year − 1 (right),
+block 2 = year − 2 / − 3, block 3 = year − 4. See F36 for the name.
+
+#### 8.4 Charts  `charts.py`, page `ChartsPage`
+
+**Input** sheet Annex-XXV of 8.3's Annexures.xlsx (8.3 must have run). **Output** `Charts.xlsx`, sheet `Chart-V`: per
+crop with an ICS or CES yield in the five years a block (one printed page): *CHART – V(a)* / *TREND OF YIELD RATES
+UNDER ICS & CES <first> to <last>* / *CROP: <name>*, a line chart as `test-data/12_Charts/08 Charts - Color.docx` —
+ICS (Pooled) blue circles, CES orange triangles, values on the points (ICS above, CES below), legend at the bottom,
+y axis *Yield Rate (Kg./Hect.)*, years oldest first — the data table beside it, and *Note: CES Data Not Received for
+…* under it. **UI** as 8.2 with **Generate Charts**; the status names the crops charted; no table or chart on
+the screen (owner, 2026-12-01).
 
 ---
 
@@ -990,7 +1098,7 @@ design; **items marked ❓ need the owner's confirmation**.
 | F18 | `crop_info.csv` covers only Tamil Nadu (seasons 1, 4); Puducherry and other states have no rows. | Missing crop → blank `CROP_NM` + warning; `above_max` skipped. |
 | F10 | M3 says "keep UID from left and all columns from right" but M3/M4 need ML columns (`RONAME`, `SELORDER`…). | Keep all ML columns + RC7 columns. |
 | F11 | M6 asks to "add rows" to `validated/`. | Rebuilt per run so a schedule that later fails does not stay "validated". |
-| F12 ❓ | Module 8 text copied from Module 6, Module 9 undefined (Module 7 specified 2026-11-29). | Placeholders + proposals in §6. **Module 8 specified 2026-12-01 (RC7 Preparation, F34)**; Module 9 still open. |
+| F12 | Module 8 text copied from Module 6, Module 9 undefined (Module 7 specified 2026-11-29). | **Module 8 specified 2026-12-01 (F34 – F36)**; **Module 9 removed from the app (owner, 2026-12-01: "remove module 9 completely for now")** — registry line and `placeholder_page.py` deleted. |
 | E1 | Access counts a village only when its O/S (`01`–`30`) has 1 or 2 experiments and takes the O/S within the district, so in a combined selection O/S 01 of different samples / crop codes is one village. | **Exactly as Access** (owner: "calculations exactly same", 2026-11-29); the earlier key (sample + crop code + O/S) is dropped. In a combined C+S selection, villages with 3–4 experiments are therefore not counted, as in Access. |
 | E2 | The estimate chain's `central harvest` keeps rejected schedules (only the unused `central + state harvest` drops them). | **As Access**: harvested = validated and `STAGIN 1`; REJ is only counted (Rejected). |
 | E3 | Brief: 7.1/7.2 input is the validated Sch20RC7, but missed / lost / rejected schedules never pass validation. | Receipt status (planned, missed, lost, rejected, NR) from the imported Sch20RC7; experiment values only from the validated one; harvested-but-not-validated schedules are reported and left out. |
@@ -1009,6 +1117,7 @@ design; **items marked ❓ need the owner's confirmation**.
 | E12 | CSV has no cell types; Excel drops leading zeros of codes when it opens `CropWise_District_Area.csv`. | Code columns written as `="0311"` (Excel text formula); the app reads both `="0311"` and `0311`. |
 | E13 | T-test sheets in Excel use ROUND (half away from zero); Access-based 7.1 uses half-to-even. | 7.3 uses Excel rounding (`ttest.xround`), 7.1 keeps Access rounding. |
 | E10 | ID box of 7.2: owner's label `ID[State_Year_Season_Sample_CropCode(2-digit)]`. | Codes joined by `_`: state code, year, season code, sample code (1 Central, 2 State, 3 Pooled), 2-digit crop code — `33_2025-26_1_3_03`; on screen it follows the YEAR / STATE / SEASON / SAMPLE / CROP boxes (names typed there are turned into codes). |
+| E21 | Owner (2026-12-01): no estimate "before all experiments are validated". 7.1 counted harvested-but-not-validated schedules as a warning and left them out (E3). | **7.1 Submit, cotton and 7.2 Submit are refused** while any **received** schedule (Sch20RC7 row, any STAGIN) of the selected season, sample(s) and crop code(s) is not in the validated Sch20RC7 (`data.require_validated` → `NotValidated`): the page shows "Validate all schedules of the selected crop …" with the count per crop code and sample, in red and in a warning box. Not-received schedules (NR) do not block. Also on the 7.1 screens: BD rows with REJ = 1 and Area Sheet districts with EXPT < 4 in red. |
 | E7 ❓ | Which areas / units? Access stored district areas typed per selection (hectare or '00 ha). | Typed on the Area Sheet, kept in `CropWise_District_Area.csv` per CROPCODE + DISTRICT (owner, 2026-11-29); only the ratio matters for the yield, absolute units for the T-test area weights. |
 | E8 | Conf sheet rounds the previous-year % S.E. to 1 decimal for Central and 2 for State/Pooled. | ~~2 decimals for all~~ — replaced by E14 (as the sheet). |
 | F13 ❓ | Which 24 states fill the 4×6 grid? 22 state folders exist in the test data. | Configured by `HOME_ORDER` in `state_info.csv` (auto-filled in import order; editable). |
@@ -1027,7 +1136,13 @@ design; **items marked ❓ need the owner's confirmation**.
 | F31 | Modules 6 and 7 each had their own Season / Sample / Crop controls (dropdowns, a combobox, pre-selected first season and both samples). | One selection panel (`ui/selection_panel.py`): Season radio buttons; Sample radio buttons (M6) or tick boxes (7.1, 7.2); Crop tick boxes with *Select All* / *Clear All* (M6 2-digit, 7.1 4-digit) or radio buttons (7.2 – 7.4, one crop). **Nothing is selected when a page opens.** M6 now needs at least one crop ticked (it no longer reads "none ticked" as all crops — *Select All* does that); 7.2 keeps one crop (radio buttons) because its form is per crop. M4 keeps its dropdown + crop tick boxes (now with *Select All* / *Clear All*). |
 | F32 | Follow-up to F31 (owner, 2026-11-30): an empty panel on arrival meant a click before anything could run; 7.1's *Select All* ticked crops that cannot be estimated together. | The panel's `select_first()`: **first season selected on arrival** in Modules 3, 4, 6 and 7.1 – 7.4, plus the first sample in Module 6. Modules 3 and 4 use the panel too (M3 Season only; M4 Season + *All seasons* last + Crop(s) with *Select All* / *Clear All*, at least one crop, "none ticked = all crops" removed). 7.1 has no *Select All* / *Clear All*; ticking a non-cotton code shows only its 2-digit crop's codes (not ticked), unticking all shows every code (`selection.cotton_ticks`). 7.2 – 7.4 say "Not for Cotton". |
 | F33 | Owner (2026-11-30): the Master List file name repeated the state already given by its folder (`<State>/MasterList_<State>_<Year>.csv`). | Renamed to **`<State>/ML_<Year>.csv`** — only `config.toml` `[files] masterlist = "ML_{year}.csv"` changes; every reader (`paths.masterlist_file / masterlist_glob / masterlist_year_regex`, `repo.masterlist_years / states_with_masterlist / load_masterlist`, Modules 1 – 7, Home tiles, workspace dropdowns) goes through `core/paths.py`. The state comes from the folder name, so `{state}` is optional in the pattern. Master Lists already imported under the old name must be renamed (done for this installation) or imported again. |
-| F34 | Module 8 brief (2026-12-01): NEXP "Where CROP_CD = CROP", CONFAC "from All_Est_Values.csv", then the cleaning script — which works on one ST, renumbers cotton / sugarcane crops and converts every column to a number. | Counted per **season + sample + crop**, the crop **after** the script's merge (55 → 12, 57 → 56, 52 → 14) so a merged crop has one NEXP; CONFAC from the row's estimate (sample, crop code, else 2-digit crop; Combined cotton row; blank CF / RR = 1); one file per season `<Season Nm>_RC7.csv` with the Central then the State rows (owner, 2026-12-01; first built as one file per sample); the imported Sch20RC7 (not the validated copy); output without CROPCODE / UID / TIMESTAMP, and the saved file also without EXPTID / SRL (owner, 2026-12-01); EXPTID kept as text (a state code below 10 would lose its leading zero); YR = 2026 for 2025-26 as Module 2 stores it. ❓ The script's REJ rule (`.where(STAGIN in 1-3, 0).where(REJ == 0, 0)`) sets REJ to 0 on every row, so the 2 rejected TN schedules become 0 and E13 / E14 never blank for REJ = 1 — ported as written; the commented-out line in the script suggests another intent (owner to confirm). |
+| F34 | Module 8 brief (2026-12-01): NEXP "Where CROP_CD = CROP", CONFAC "from All_Est_Values.csv", then the cleaning script — which works on one ST, renumbers cotton / sugarcane crops and converts every column to a number. | Counted per **season + sample + crop**, the crop **after** the script's merge (55 → 12, 57 → 56, 52 → 14) so a merged crop has one NEXP; CONFAC from the row's estimate (sample, crop code, else 2-digit crop; Combined cotton row; blank CF / RR = 1); one file per season `<Season Nm>_RC7.csv` with the Central then the State rows (owner, 2026-12-01; first built as one file per sample); the imported Sch20RC7 (not the validated copy); output without CROPCODE / UID / TIMESTAMP, and the saved file also without EXPTID / SRL (owner, 2026-12-01); EXPTID kept as text (a state code below 10 would lose its leading zero); YR = 2025 for 2025-26 (start year: the reference RC-7 data of 2024-25 has YR 2024; first built as 2026, Module 2's form). The script's REJ rule (`.where(STAGIN in 1-3, 0).where(REJ == 0, 0)`) sets REJ to 0 on every row, so the 2 rejected TN schedules become 0 and E13 / E14 never blank for REJ = 1 — ported as written; **owner, 2026-12-01: "the cleaning script's REJ rule is meant to set REJ to 0 on every row"** (settled). |
+| F35 | Module 8.2 / 8.3 brief (2026-12-01): "reverse engineer" RC7-Y1 … Y13, Tab 8 – 10, Table Y-8(I) – Y-10(I) and Annex-XIX … XXIV of the NSO report workbooks and produce them from RC7.csv "with the same process and sheet layout". | The workbooks' **own formulas** are evaluated (`core/xlcalc.py` + `resources/status_report_model.json.gz`, built by `tools/make_status_report_model.py`); the big row-wise helper sheets are computed natively; inputs from RC7.csv (this and the previous year) and the Master List; layouts copied from the reference sheets. Reproduces Excel's cached values on the reference data. Not RC-7: Annex-XX's two borrowed labels written in. Season 2 (CYS-2 / PYS-2) is always empty (the app reports one season at a time). Rows of empty slots hidden, data rows shown. |
+| F37 | Owner (2026-12-01): imported Master List / schedule files were imported again on every click. | After Module 1 / 2 the files imported are **moved to `<drop folder>/_Processed/<YYYY-MM-DD_HHMMSS>/`** (sub-folders kept; a second file of the same name in the same second gets `_1`); the drop folders are read without that sub-folder (`core/inbox.py`; `[folders] processed`). Module 1 moves every file it could read; Module 2 a file whose schedules were all saved (files of a state / year without a Master List stay). A locked file stays with a warning. |
+| F38 | Owner (2026-12-01): remove the complete text that contains "Developed by" from every Module 8 output Excel. | The reference sheets' *"Developed by: <author>, …"* lines (256 formula / text cells in the chain) are left out of the templates (`tools/make_status_report_model.py`) and every Module 8 workbook is cleaned again when saved (`report.strip_credits`: cells and header / footer parts containing "developed by", any case). The rows stay (empty). |
+| F39 | Owner (2026-12-01): "while landing on a page or after selecting the values in selection pane, if output data already exists for selected combination, then load this data … also allow the user to generate the data again". | Done where a saved result belongs to the selection: **Module 3** (season → `<Season>_<Sample>_CR.csv` / `_CropWise_CR.csv`), **8.1** (`RC7.csv`), **8.2 – 8.4** (`Tables.xlsx`, `Annexures.xlsx`, `Charts.xlsx`: offered with its date and *Open file*; 8.2 – 8.4 show no workbook data on screen any more). The tile always rebuilds. 7.2 already loaded its saved form. Not done: Module 4 (NR is a dated snapshot of what is still not received), Module 6 (validation must see the latest imports), 7.1 / 7.3 / 7.4 (they compute in about a second from the latest validated data and save as they go). |
+| F40 | Owner (2026-12-01): Home tiles 70 % in width and height, long names wrapped, font fitted to scaling / resolution / screen; Module 2, 7.1, 7.2: a wide output must not widen the window. | §5 Home and §5.2 point 3. A `DataFrameTable` asks for at most 480 px and scrolls inside; Module 2's "files waiting" path moved to its own wrapped line. |
+| F36 | 8.3 brief: "create Annex-XXIV … Yield and %SE in ICS Central, State, Pooled/Combined and CES … latest five years", and 8.4 reads "Annex-XXIV" — but in the reference Annex-XXIV is the experiments-by-delegated-persons table (also to be reverse engineered) and the ICS vs CES yield table is **Annex-XXV(S1)**. | Both kept: Annex-XIX … XXIV as the reference; the yield table in the Annex-XXV layout, sheet **Annex-XXV** (`report.YIELD_SHEET`); 8.4 reads it. CES and ∆% in the crop's merged boxes (∆% = POOLED ONLY). **Owner, 2026-12-01: the ICS vs CES yield sheet is "Annex-XXV", its template the reference "Annex-XXV" sheet** (settled). The reference folder has a sheet named exactly *Annex-XXV* only in the English books (`1Annexures.xlsx` with typed Puducherry 2015-16 values, `1Annexures(Eng).xlsx` linked to a *Common* sheet); the bilingual book that Annex-XIX … XXIV come from holds the same table — same 12 columns, row blocks and ∆% (POOLED ONLY) — as *Annex-XXV(S1)*, so that bilingual layout stays the template. |
 
 ---
 
@@ -1037,20 +1152,22 @@ design; **items marked ❓ need the owner's confirmation**.
 |---|---|---|---|
 | Core (`config.toml`, `paths, years, codes, uid, csv_store, repo, lookups, schedule_rules, report`) | ✅ | ✅ | ✅ |
 | Home page + workspace shell + registry (tkinter); screen-size scaling + scrolling pages (§5.2) | ✅ | ✅ | smoke-tested; screenshots at factor 0.85 / 1.0 / 1.37 |
-| M1 Import Master List (`<State>/ML_<Year>.csv` + Master List checks, `Import_ML_errors.csv`, VILL_NM / VILL_LGD columns) | ✅ | ✅ | ✅ + all sample files |
-| M2 Import Schedules (mdb) + village name / LGD code in the Master List | ✅ | ✅ | ✅ + sample `.mdb` |
+| M1 Import Master List (`<State>/ML_<Year>.csv` + Master List checks, `Import_ML_errors.csv`, VILL_NM / VILL_LGD columns; imported files → `_Processed/`) | ✅ | ✅ | ✅ + all sample files |
+| M2 Import Schedules (mdb) + village name / LGD code in the Master List; imported files → `_Processed/` | ✅ | ✅ | ✅ + sample `.mdb` |
 | M2 Import Schedules (Excel) | ⏸ later | stub | — |
-| M3 Control Register (Season panel; Central / State tables saved per season and sample) | ✅ | ✅ | ✅ |
+| M3 Control Register (Season panel; Central / State tables saved per season and sample, shown again on arrival) | ✅ | ✅ | ✅ |
 | M4 Generate NR (season and crop filters; one file per crop and sample, none when empty) | ✅ | ✅ | ✅ |
 | M5 View / Edit / Export | ✅ | ✅ | ✅ |
 | M6 Validate Schedules (selection panel: season / sample / crops) | ✅ | ✅ | ✅ |
-| M7 Crop Estimates — 7.1 Prepare Estimate | ✅ | ✅ | ✅ + Access final tables 151/151, district figures 86/101 |
+| M7 Crop Estimates — 7.1 Prepare Estimate (only when every received schedule is validated; REJ = 1 and EXPT < 4 in red) | ✅ | ✅ | ✅ + Access final tables 151/151, district figures 86/101 |
 | M7 — 7.2 Information Accompanying · 7.3 T-test · 7.4 Confidential Sheet | ✅ | ✅ | ✅ (T-test sheets = workbook numbers and layout, single- and double-fold; 7.2 form and sheet laid out as IA.pdf; conf('P) formulas and layout; one workbook per crop; All_Crops.csv round trip) |
 | M7 — cotton (all of Module 7 from 7.1, 2- / 4-picking) | ✅ | ✅ | ✅ (every statistic of the reference workbook's sheet Cotton and the counts of info(p); flow test with files) |
 | M7 — Kerala whole-year crops | ⏸ later (brief) | refused with a message | — |
 | Launcher — double-click start on any PC / folder (`Krishi-Soft.cmd`, `tools/launch.ps1`) | ✅ | ✅ | ✅ tested in a moved folder with spaces / parentheses, a half-deleted environment, a deep path, the real folder |
-| M8 RC7 Preparation (NEXP / NEXNR / CONFAC + RC7 cleaning script, `<Season>_RC7.csv`) | ✅ | ✅ | ✅ cleaning = script on all TN rows |
-| M9 | ⬜ awaiting spec | placeholder page | — |
+| M8.1 RC7 Preparation (NEXP / NEXNR / CONFAC + RC7 cleaning script, `<Season>/RC7.csv` without EXPTID / SRL; saved file shown on arrival) | ✅ | ✅ | ✅ cleaning = script on all TN rows |
+| M8.2 Tables (RC7-Y1 … Y13, Tab 8 – 10, Table Y-8(I) – Y-10(I); reference formulas evaluated; no data on screen) | ✅ | ✅ | ✅ = Excel's values on the reference data; fields = reference sheets |
+| M8.3 Annexures (Annex-XIX … XXIV + Annex-XXV yields from Module 7; no data on screen) | ✅ | ✅ | ✅ = Excel's values on the reference data; fields = reference sheets |
+| M8.4 Charts (ICS vs CES yield trend per crop; no chart on screen) | ✅ | ✅ | ✅ |
 
 **Next**: Modules 8–9 when the owner provides their details; Module 7 for Kerala whole-year crops; Excel
 schedule import.
@@ -1099,7 +1216,7 @@ claude --resume <session id>                # python tools\claude_sessions.py li
 A session file is the full conversation (including account details); the repository is public on GitHub.
 
 ```powershell
-pytest                               # 52 tests, ~16 s
+pytest                               # 65 tests, ~30 s
 ```
 
 Once per installation (or when the owner's DGCES mapping changes): `python tools\make_lgd_villages.py` writes

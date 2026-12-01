@@ -1,16 +1,55 @@
-"""Home page: farm banner, Year dropdown, 'Import Master List' tile (Module 1), 4 x 6 grid of state tiles."""
+"""Home page: farm banner, Year dropdown, 'Import Master List' tile (Module 1), 4 x 6 grid of state tiles.
+
+The tile grid takes TILE_AREA (70 %) of the width and height left for it, at its top left; a long state name wraps inside its
+tile and the tiles' font is the largest that fits every name (fit_tile_font), so it follows the Windows scaling, the
+screen resolution and the window size."""
 from __future__ import annotations
 
+from tkinter import font as tkfont
 from tkinter import ttk
 
 from krishi_soft.core import lookups, repo
 from krishi_soft.core.paths import import_masterlist_dir, safe_name
 from krishi_soft.modules.m01_master_list import service as m01
 from krishi_soft.ui.components import card, open_folder, report_dialog, show_error, tile_button
-from krishi_soft.ui.theme import FieldBanner
+from krishi_soft.ui.theme import FONT, FieldBanner
 from krishi_soft.ui.scaling import px
 
 ROWS, COLS = 4, 6
+TILE_AREA = 0.7                      # share of the free width and height the state tiles take (README §5.1)
+TILE_GAP = 5                         # design px between tiles
+FONT_SIZES = range(16, 6, -1)        # points tried, largest first
+
+
+def wrap_lines(text: str, font: tkfont.Font, width: int) -> list[str] | None:
+    """Words of text greedily wrapped to width pixels; None when one word alone is wider."""
+    lines: list[str] = []
+    for word in str(text).split():
+        if font.measure(word) > width:
+            return None
+        if lines and font.measure(f"{lines[-1]} {word}") <= width:
+            lines[-1] = f"{lines[-1]} {word}"
+        else:
+            lines.append(word)
+    return lines or [""]
+
+
+def fit_tile_font(names: list[str], width: int, height: int, family: str = FONT) -> tuple[int, int]:
+    """(points, wrap width in px) of the largest bold font whose wrapped names all fit a width x height tile."""
+    pad_x, pad_y = px(8) + px(6), px(6) + px(4)          # button padding + its border and focus ring
+    wrap = max(20, width - 2 * pad_x)
+    for size in FONT_SIZES:
+        f = tkfont.Font(family=family, size=size, weight="bold")
+        line = f.metrics("linespace")
+        fits = True
+        for n in names:
+            lines = wrap_lines(n, f, wrap)
+            if lines is None or len(lines) * line + 2 * pad_y > height:
+                fits = False
+                break
+        if fits:
+            return size, wrap
+    return FONT_SIZES[-1], wrap
 
 
 class HomeFrame(ttk.Frame):
@@ -39,7 +78,8 @@ class HomeFrame(ttk.Frame):
         ttk.Label(import_card, text="Master List", style="CardTitle.TLabel").pack(anchor="w")
         ttk.Label(import_card, style="CardSub.TLabel",
                   text="Place the state Master List workbooks (file name must contain the year, e.g. 2025-26) "
-                       "in the input folder, then import.").pack(anchor="w", pady=(2, 10))
+                       "in the input folder, then import. Imported files move to its _Processed sub-folder."
+                  ).pack(anchor="w", pady=(2, 10))
         row = ttk.Frame(import_card, style="CardInner.TFrame")
         row.pack(anchor="w")
         tile_button(row, "Import Master List", self._import).pack(side="left")
@@ -53,8 +93,14 @@ class HomeFrame(ttk.Frame):
         self.grid_hint = ttk.Label(head, style="Sub.TLabel")
         self.grid_hint.pack(side="left", padx=12)
 
-        self.grid_frame = ttk.Frame(body)
-        self.grid_frame.pack(fill="both", expand=True)
+        holder = ttk.Frame(body, height=px(190))          # its size: what is left; the tiles take TILE_AREA of it
+        holder.pack(fill="both", expand=True)
+        self.grid_frame = ttk.Frame(holder)
+        # top left, the first tile in line with the "Select a State" heading (the tiles' own gap pulled back)
+        self.grid_frame.place(x=-px(TILE_GAP), y=-px(TILE_GAP), relx=0, rely=0, relwidth=TILE_AREA,
+                              relheight=TILE_AREA, anchor="nw")
+        self._tile_size = None
+        self.grid_frame.bind("<Configure>", lambda e: self._fit_font(e.width, e.height))
         for c in range(COLS):
             self.grid_frame.columnconfigure(c, weight=1, uniform="tile")
         for r in range(ROWS):
@@ -62,9 +108,20 @@ class HomeFrame(ttk.Frame):
         self.tiles: list[ttk.Button] = []
         for i in range(ROWS * COLS):
             b = ttk.Button(self.grid_frame, style="State.TButton", state="disabled")
-            b.grid(row=i // COLS, column=i % COLS, sticky="nsew", padx=px(5), pady=px(5))
+            b.grid(row=i // COLS, column=i % COLS, sticky="nsew", padx=px(TILE_GAP), pady=px(TILE_GAP))
             self.tiles.append(b)
         self.refresh()
+
+    def _fit_font(self, width: int, height: int) -> None:
+        """Tile font and wrap width for the tiles' present size (every state name fits its tile)."""
+        tile = (width // COLS - 2 * px(TILE_GAP), height // ROWS - 2 * px(TILE_GAP))
+        names = tuple(b.cget("text") for b in self.tiles if b.cget("text"))
+        if tile[0] < 10 or tile[1] < 10 or (tile, names) == self._tile_size:
+            return
+        self._tile_size = (tile, names)
+        size, wrap = fit_tile_font(list(names), *tile)
+        ttk.Style(self).configure("State.TButton", font=(FONT, size, "bold"), wraplength=wrap, justify="center",
+                                  padding=(px(8), px(6)))
 
     def refresh(self) -> None:
         years = repo.masterlist_years()
@@ -97,6 +154,8 @@ class HomeFrame(ttk.Frame):
                             command=lambda n=safe_name(name): self.app.open_workspace(n))
             else:
                 b.configure(text="", state="disabled", command=None)
+        self._tile_size = None
+        self._fit_font(self.grid_frame.winfo_width(), self.grid_frame.winfo_height())
         year = self.app.ctx.year
         self.grid_hint.configure(text=f"{active} state(s) have a Master List for {year}" if year
                                  else "Import a Master List to activate the state tiles")

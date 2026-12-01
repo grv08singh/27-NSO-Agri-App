@@ -86,3 +86,21 @@ def counts(exp: pd.DataFrame) -> dict[str, int]:
             "HARVESTED": int((st == "1").sum()), "MISSED": int((st == "2").sum()), "LOST": int((st == "3").sum()),
             "REJECTED": int((rej == "1").sum()), "ANALYSED": int((exp["HARVESTED"] == "Yes").sum()),
             "NOT_VALIDATED": int(((st == "1") & (exp["VALIDATED"] != "Yes")).sum())}
+
+
+class NotValidated(ValueError):
+    """Some received schedules of the selection are not validated yet (no estimate before Module 6)."""
+
+
+def require_validated(exp: pd.DataFrame, what: str) -> None:
+    """An estimate is made only when every received schedule of the selection is validated (Module 6): raises
+    NotValidated naming the schedules still to validate (README §6 Module 7, decision E21)."""
+    todo = exp[(exp["RECEIVED"] == "Yes") & (exp["VALIDATED"] != "Yes")]
+    if todo.empty:
+        return
+    by = todo.groupby(["SAMPLE", "CROPCODE"]).size()
+    detail = ", ".join(f"{n} of crop code {c} (sample {s})" for (s, c), n in by.items())
+    raise NotValidated("Validate all schedules of the selected crop before preparing the estimate."
+                     f"\n\n{len(todo)} received schedule(s) of {what} are not validated: {detail}.\n\n"
+                     "Run Module 6 (Validate Schedules) for this season, sample(s) and crop; correct the "
+                     "schedules that fail (Module 5) or ignore their errors, then come back.")

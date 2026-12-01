@@ -185,7 +185,7 @@ def jowar(sandbox):
     rc7["UID"] = ml["UID"].values
     rc7.loc[0, "STAGIN"] = "2"                                            # one missed schedule
     repo.save(rc7, repo.schedule_table_file(ST, YR, "Sch20RC7"))
-    repo.save(rc7.drop(index=0), repo.schedule_table_file(ST, YR, "Sch20RC7", stage="validated"))
+    repo.save(rc7, repo.schedule_table_file(ST, YR, "Sch20RC7", stage="validated"))    # Module 6: all passed
     return sandbox
 
 
@@ -195,6 +195,24 @@ def _run_71(sample, crops, area="100"):
     sheet = prep.area_sheet.assign(AREA=area)
     ratios = {"DRIAGE_RATIO": "1", "RECOVERY_RATIO": "1", "CONVERSION_FACTOR": "0.4"}
     return prep, prepare.calculate(ST, YR, prep, sheet, ratios, "tester")
+
+
+def test_estimate_needs_every_schedule_validated(jowar):
+    rc7 = repo.load_rc7(ST, YR)
+    repo.save(rc7.drop(index=[0, 3]), repo.schedule_table_file(ST, YR, "Sch20RC7", stage="validated"))
+    repo._cache.clear()
+    sel = selection.make_selection("1", "KHARIF", ["1"], ["0311"])
+    with pytest.raises(ValueError, match="Validate all schedules") as err:
+        prepare.prepare(ST, YR, sel)
+    assert "2 received schedule(s) of 0311 are not validated" in str(err.value)
+    with pytest.raises(ValueError, match="Validate all schedules"):
+        info.load(ST, YR, "1", "KHARIF", "03", ["1"])
+    prepare.prepare(ST, YR, selection.make_selection("1", "KHARIF", ["1"], ["0312"]))     # 0312: all validated
+
+
+def test_red_rows_rejected_and_few_experiments():
+    assert prepare.rejected({"REJ": "1"}) and not prepare.rejected({"REJ": "0"}) and not prepare.rejected({})
+    assert prepare.few_experiments({"EXPT": "3"}) and not prepare.few_experiments({"EXPT": "4"})
 
 
 def test_prepare_estimate_flow(jowar):

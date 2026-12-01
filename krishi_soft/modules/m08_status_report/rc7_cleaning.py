@@ -1,4 +1,4 @@
-"""The RC7 cleaning steps of test-data/11_RC7_Cleaning_Script/01_RC_Cleaning_Script.py (README Module 8), ported
+"""The RC7 cleaning steps of test-data/11_RC7_Cleaning_Script/01_RC_Cleaning_Script.py (README Module 8.1), ported
 rule for rule. The script's globals (state_cd, season_cd, st_cd, year) are parameters here.
 
 Deviations, kept to what the app's data needs (README §8 F34):
