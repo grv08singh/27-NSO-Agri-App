@@ -1,4 +1,4 @@
-"""Reference tables in a00_common_db: crop_info.csv (owner-maintained) and state_info.csv."""
+"""Reference tables in a00_common_db: crop_info.csv (owner-maintained), district_info.csv and state_info.csv."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 import pandas as pd
 
 from krishi_soft.core import paths
-from krishi_soft.core.codes import clean, crop4, crop_cd, pad, strip_zeros
+from krishi_soft.core.codes import clean, crop4, crop_cd, name_key, pad, strip_zeros
 from krishi_soft.core.csv_store import read_csv_str, write_csv_atomic
 
 STATE_INFO_COLUMNS = ["STATE", "STATENAME", "SHORTSTATE", "HOME_ORDER"]
@@ -78,7 +78,22 @@ def load_crop_info() -> CropInfo:
     return CropInfo(rows=rows, duplicates=df[dup_mask].copy())
 
 
-DISTRICT_INFO_COLUMNS = ["STATE", "STATENAME", "DISTRICT", "DISTRICTNAME", "HDISTRICTNAME"]
+# district_info.csv column <- Master List column (owner, 2026-12-02; README §4.4, §8 F42)
+DISTRICT_INFO_FROM_ML = {
+    "STATE": "STATE", "STATE_SHORT": "SHORTSTATE", "STATE_NM": "STATENAME", "STATE_HNM": "HSTATENAME",
+    "RO": "ROCODE", "RO_NM": "RONAME", "RO_HNM": "HRONAME",
+    "SRO": "SROCODE", "SRO_NM": "SRONAME", "SRO_HNM": "HSRONAME",
+    "DIST": "DISTRICT", "DIST_NM": "DISTRICTNAME", "DIST_HNM": "HDISTRICTNAME"}
+DIST_LGD = "DIST_LGD"                  # district LGD code (tools/add_district_lgd.py, F41)
+DISTRICT_INFO_COLUMNS = list(DISTRICT_INFO_FROM_ML) + [DIST_LGD]
+DISTRICT_KEY = ["STATE", "DIST"]
+INFO_TIMESTAMP = "TIMESTAMP"            # district_info / crop_info: when the row was saved in Module 1.2 / 1.3
+# the rows a value is chosen over: state columns over the whole state, RO / SRO names over every row of that RO /
+# SRO code, the codes and district names over the district's rows (so one state, RO, SRO is spelt one way)
+_DISTRICT_LEVELS = [(["STATE"], ["STATE_SHORT", "STATE_NM", "STATE_HNM"]),
+                    (["STATE", "RO"], ["RO_NM", "RO_HNM"]),
+                    (["STATE", "SRO"], ["SRO_NM", "SRO_HNM"]),
+                    (DISTRICT_KEY, ["RO", "SRO", "DIST_NM", "DIST_HNM"])]
 CROP_INFO_COLUMNS = ["STATE", "SEASON", "CROPCODE", "CROPNAME", "CROP_CD", "CROP_NM", "MAX_WEIGHT"]
 _IRRIGATION_TAGS = {"UI", "IR"}          # unirrigated / irrigated markers in Master List crop names
 
@@ -88,7 +103,7 @@ class InfoUpdate:
     """What an automatic update of a reference file did."""
     added: pd.DataFrame                                   # new key rows appended
     dropped: pd.DataFrame                                 # duplicate-key rows removed (later repeats)
-    conflicts: dict = field(default_factory=dict)         # key -> different spellings seen (districts)
+    conflicts: list = field(default_factory=list)         # values spelt differently (districts: district_rows)
 
 
 def _most_common(values: pd.Series) -> str:
@@ -128,38 +143,138 @@ def _merge_info(path, default_cols: list[str], key_of, new_rows: list[dict]) -> 
     return InfoUpdate(added, dropped.rename(columns=upper).reset_index(drop=True))
 
 
-def _district_key(r: dict) -> tuple[str, str]:
-    return pad(r.get("STATE", ""), 2), pad(r.get("DISTRICT", ""), 2)
+def _spellings(values) -> list[str]:
+    """Non-blank values, most used first; spellings with the same codes.name_key (case, spaces, invisible
+    characters, Unicode form) count as one value, written in its most used spelling."""
+    v = pd.Series(list(values), dtype=object).map(lambda s: " ".join(clean(s).split()))   # 'A\nB' -> 'A B'
+    v = v[v != ""]
+    norm = v.map(name_key)
+    return [v[norm == g].value_counts().index[0] for g in norm.value_counts().index]
 
 
-def add_missing_districts(found: pd.DataFrame, state_names: dict[str, str]) -> InfoUpdate:
-    """Update district_info.csv from Master List rows: one row per STATE + DISTRICT.
-
-    New districts are appended with the most common DISTRICTNAME / HDISTRICTNAME of the Master Lists and
-    STATENAME from state_info.csv. Owner's rows are never changed; repeated keys are removed (first kept).
-    `conflicts` lists districts spelt differently in the Master Lists (ignoring case and spaces).
-    """
-    d = found.reindex(columns=["STATE", "DISTRICT", "DISTRICTNAME", "HDISTRICTNAME"], fill_value="").copy()
+def district_rows(found: pd.DataFrame) -> tuple[pd.DataFrame, list[dict]]:
+    """district_info.csv rows (DISTRICT_INFO_COLUMNS, DIST_LGD blank) from Master List rows: one per STATE + DIST
+    (2-digit), in key order, each column from its Master List column (DISTRICT_INFO_FROM_ML) — the most used value
+    (_spellings) over the rows of its level (_DISTRICT_LEVELS). Also the values seen with more than one spelling:
+    dicts STATE, DIST (blank above district level), LEVEL ('STATE 33', 'RO 332', 'SRO 3322', 'DIST 05'), COLUMN,
+    USED, ALSO."""
+    d = pd.DataFrame({c: (found[m].map(clean) if m in found.columns else "")
+                      for c, m in DISTRICT_INFO_FROM_ML.items()}, index=found.index)
     d["STATE"] = d["STATE"].map(lambda v: pad(v, 2))
-    d["DISTRICT"] = d["DISTRICT"].map(lambda v: pad(v, 2))
-    d = d[d["STATE"].str.isdigit() & d["DISTRICT"].str.isdigit()]
-    new, conflicts = [], {}
-    for key, g in d.groupby(["STATE", "DISTRICT"], sort=True):
-        names = g["DISTRICTNAME"].map(clean)
-        names = names[names != ""]
-        # spellings that differ only in case / spaces count as one name; the most used name wins,
-        # written in its most used spelling
-        norm = names.map(lambda n: "".join(n.upper().split()))
-        groups = norm.value_counts()                                  # most used first
-        spelled = [names[norm == g_].value_counts().index[0] for g_ in groups.index]
-        if len(spelled) > 1:
-            conflicts[key] = spelled
-        new.append({"STATE": key[0], "STATENAME": state_names.get(key[0], ""), "DISTRICT": key[1],
-                    "DISTRICTNAME": spelled[0] if spelled else "", "HDISTRICTNAME": _most_common(g["HDISTRICTNAME"])})
-    upd = _merge_info(paths.district_info_file(), DISTRICT_INFO_COLUMNS, _district_key, new)
-    added_keys = set(zip(upd.added["STATE"], upd.added["DISTRICT"]))
-    upd.conflicts = {k: v for k, v in conflicts.items() if k in added_keys}   # only when the name is chosen
+    d["DIST"] = d["DIST"].map(lambda v: pad(v, 2))
+    d = d[d["STATE"].str.isdigit() & d["DIST"].str.isdigit()]
+    chosen: dict[tuple, dict] = {}
+    conflicts = []
+    for key, cols in _DISTRICT_LEVELS:
+        for k, g in d.groupby(key, sort=True):
+            k = k if isinstance(k, tuple) else (k,)
+            vals = {}
+            for c in cols:
+                s = _spellings(g[c])
+                vals[c] = s[0] if s else ""
+                if len(s) > 1:
+                    conflicts.append({"STATE": k[0], "DIST": k[1] if key == DISTRICT_KEY else "",
+                                      "LEVEL": f"{key[-1]} {k[-1]}", "COLUMN": c, "USED": s[0],
+                                      "ALSO": " / ".join(s[1:])})
+            chosen[(tuple(key), k)] = vals
+    rows = []
+    for (key, k), v in chosen.items():
+        if list(key) != DISTRICT_KEY:
+            continue
+        r = {"STATE": k[0], "DIST": k[1], **chosen[(("STATE",), k[:1])], **v, DIST_LGD: ""}
+        r.update(chosen.get((("STATE", "RO"), (k[0], v["RO"])), {}))
+        r.update(chosen.get((("STATE", "SRO"), (k[0], v["SRO"])), {}))
+        rows.append(r)
+    return pd.DataFrame(rows, columns=DISTRICT_INFO_COLUMNS).fillna(""), conflicts
+
+
+def _district_key(r: dict) -> tuple[str, str]:
+    return pad(r.get("STATE", ""), 2), pad(r.get("DIST", ""), 2)
+
+
+def check_district_info(path) -> None:
+    """An existing district_info.csv must have the key columns STATE and DIST: a file of the earlier layout
+    (STATENAME, DISTRICT, ...) is rebuilt with tools/make_district_info.py, never guessed at."""
+    if path.exists():
+        have = {c.strip().upper() for c in read_csv_str(path).columns}
+        missing = [c for c in DISTRICT_KEY if c not in have]
+        if missing:
+            raise ValueError(f"{path.name} has no {' / '.join(missing)} column (earlier layout?) — left unchanged; "
+                             "rebuild it with: python tools/make_district_info.py")
+
+
+def add_missing_districts(found: pd.DataFrame) -> InfoUpdate:
+    """Update district_info.csv from Master List rows: one row per STATE + DIST.
+
+    New districts are appended with every column taken from the Master Lists (district_rows) and a blank DIST_LGD.
+    Owner's rows are never changed; repeated keys are removed (first kept). `conflicts` lists the values spelt
+    differently in the Master Lists (ignoring case and spaces) for the added districts and their states.
+    Raises ValueError when the file is of the earlier layout (check_district_info).
+    """
+    path = paths.district_info_file()
+    check_district_info(path)
+    rows, conflicts = district_rows(found)
+    upd = _merge_info(path, DISTRICT_INFO_COLUMNS, _district_key, rows.to_dict("records"))
+    added = set(zip(upd.added["STATE"], upd.added["DIST"]))
+    states = {s for s, _ in added}
+    upd.conflicts = [c for c in conflicts                     # only where a value is chosen now
+                     if (c["STATE"], c["DIST"]) in added or (not c["DIST"] and c["STATE"] in states)]
     return upd
+
+
+def load_district_info() -> pd.DataFrame | None:
+    """district_info.csv in DISTRICT_INFO_COLUMNS (values cleaned, STATE / DIST 2-digit, first row of a repeated
+    key); None when the file is missing or of the earlier layout (check_district_info)."""
+    path = paths.district_info_file()
+    try:
+        check_district_info(path)
+    except ValueError:
+        return None
+    if not path.exists():
+        return None
+    df = read_csv_str(path)
+    df = df.rename(columns={c: c.strip().upper() for c in df.columns})
+    df = df.loc[:, ~df.columns.duplicated()].reindex(columns=DISTRICT_INFO_COLUMNS, fill_value="").map(clean)
+    df["STATE"] = df["STATE"].map(lambda v: pad(v, 2))
+    df["DIST"] = df["DIST"].map(lambda v: pad(v, 2))
+    return df.drop_duplicates(DISTRICT_KEY).reset_index(drop=True)
+
+
+def district_lgd() -> dict[tuple[str, str], str]:
+    """(STATE, DIST) 2-digit -> DIST_LGD of district_info.csv (blank codes left out). Module 1 fills the Master
+    List's DIST_LGD from it."""
+    df = load_district_info()
+    if df is None:
+        return {}
+    return {(s, d): c for s, d, c in zip(df["STATE"], df["DIST"], df[DIST_LGD]) if c}
+
+
+def set_district_lgd(codes: dict[tuple[str, str], str]) -> dict[str, list]:
+    """Write DIST_LGD into district_info.csv for every row whose (STATE, DIST) is in codes (other rows keep
+    theirs; the column is added after the file's own columns when missing). A row saved in Module 1.2 (a TIMESTAMP)
+    keeps its code. Returns {'filled': keys, 'edited': keys kept for their TIMESTAMP, 'not_found': keys of the file
+    without a code, 'not_in_file': keys of codes the file does not have}."""
+    path = paths.district_info_file()
+    check_district_info(path)
+    df = read_csv_str(path) if path.exists() else pd.DataFrame(columns=DISTRICT_INFO_COLUMNS)
+    upper = {c: c.strip().upper() for c in df.columns}
+    col = next((c for c, u in upper.items() if u == DIST_LGD), DIST_LGD)
+    if col not in df.columns:
+        df[col] = ""
+    records = df.rename(columns=upper).to_dict("records")
+    keys = [_district_key(r) for r in records]
+    filled, edited, not_found = [], [], []
+    for i, k, r in zip(df.index, keys, records):
+        if k in codes and clean(r.get(INFO_TIMESTAMP, "")):
+            edited.append(k)
+        elif k in codes:
+            df.at[i, col] = clean(codes[k])
+            filled.append(k)
+        elif not clean(df.at[i, col]):
+            not_found.append(k)
+    write_csv_atomic(df.fillna(""), path)
+    return {"filled": filled, "edited": edited, "not_found": not_found,
+            "not_in_file": sorted(set(codes) - set(keys))}
 
 
 def default_crop_nm(cropname: str) -> str:

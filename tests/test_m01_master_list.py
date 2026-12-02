@@ -91,27 +91,135 @@ def test_import_builds_district_info(sandbox):
             ml_row(DISTRICT="5", DISTRICTNAME="Dharma puri", SELORDER="03", EXPTID="133050314001")]
     rep = _import(sandbox, {"S": rows})
     added = rep.summary["district_info.csv — added"]
-    assert added[["STATE", "STATENAME", "DISTRICT", "DISTRICTNAME"]].values.tolist() == [
-        ["33", "Tamil Nadu", "01", "THIRUVALLUR"], ["33", "Tamil Nadu", "05", "DHARMAPURI"]]
-    assert added.HDISTRICTNAME.iloc[0] == "तिरुवल्लूर"
-    assert any("District 05 of STATE 33" in i["ERROR"] for i in rep.issues)        # spelling variants warned
+    assert list(added.columns) == lookups.DISTRICT_INFO_COLUMNS
+    assert added[["STATE", "STATE_SHORT", "STATE_NM", "RO", "RO_NM", "DIST", "DIST_NM"]].values.tolist() == [
+        ["33", "TN", "Tamil Nadu", "332", "CHENNAI", "01", "THIRUVALLUR"],
+        ["33", "TN", "Tamil Nadu", "332", "CHENNAI", "05", "DHARMAPURI"]]
+    assert added.DIST_HNM.iloc[0] == "तिरुवल्लूर"
+    assert any("STATE 33, DIST 05: DIST_NM differs" in i["ERROR"] and "DHARMAPURAM" in i["ERROR"]
+               for i in rep.issues)                                                # spelling variants warned
     f.write_text(f.read_text(encoding="utf-8-sig").replace("THIRUVALLUR", "TIRUVALLUR"), encoding="utf-8")
     rep2 = _import(sandbox, {"S": rows + [ml_row(DISTRICT="07", DISTRICTNAME="SALEM", EXPTID="133070114001")]})
-    assert rep2.summary["district_info.csv — added"].DISTRICT.tolist() == ["07"]   # only the new one
+    assert rep2.summary["district_info.csv — added"].DIST.tolist() == ["07"]       # only the new one
     text = f.read_text(encoding="utf-8-sig")
     assert "TIRUVALLUR" in text and "THIRUVALLUR" not in text                      # owner's edit kept
 
 
+def test_dist_lgd_from_district_info(sandbox, tmp_path):
+    rows = [ml_row(), ml_row(DISTRICT="05", DISTRICTNAME="DHARMAPURI", EXPTID="133050114001")]
+    rep = _import(sandbox, {"S": rows})                      # district_info.csv built, no codes yet
+    assert set(repo.load_masterlist("Tamil Nadu", "2025-26").DIST_LGD) == {""}
+    assert any("no DIST_LGD" in i["ERROR"] and "01, 05" in i["ERROR"] for i in rep.issues)
+    src = tmp_path / "lgd.xlsx"                              # the owner's mapping (sheet Final), key repeated
+    pd.DataFrame({"STATE": ["33", "33", "33", "1"], "DISTRICT": ["1", "1", "5", "1"],
+                  "DISTRICTNAME": ["Thiruvallur", "Tiruvallur", "Dharmapuri", "Kupwara"],
+                  "DISTRICT_LGD": ["602", "602", "573", "8"]}).to_excel(src, sheet_name="Final", index=False)
+    import tools.add_district_lgd as tool
+    res = tool.build(src)
+    assert sorted(res["filled"]) == [("33", "01"), ("33", "05")] and res["not_in_file"] == [("01", "01")]
+    assert res["conflicts"] == [] and lookups.district_lgd() == {("33", "01"): "602", ("33", "05"): "573"}
+    info = lookups.read_csv_str(paths.district_info_file())
+    assert list(info.columns[-1:]) == ["DIST_LGD"] and info.DIST_LGD.tolist() == ["602", "573"]
+    rep = _import(sandbox, {"S": rows + [ml_row(DISTRICT="07", DISTRICTNAME="SALEM", EXPTID="133070114001")]})
+    ml = repo.load_masterlist("Tamil Nadu", "2025-26")
+    assert dict(zip(ml.DISTRICT, ml.DIST_LGD)) == {"01": "602", "05": "573", "07": ""}     # 07: new, no code
+    assert list(ml.columns[-3:]) == ["DIST_LGD", "VILL_LGD", "VILL_NM"]
+    assert lookups.district_lgd()[("33", "05")] == "573"     # the new row did not touch the codes
+    assert any("no DIST_LGD" in i["ERROR"] and "07" in i["ERROR"] for i in rep.issues)
+
+
+def test_make_district_info_from_master_lists(sandbox, tmp_path):
+    f = sandbox / "artifacts" / "a00_common_db" / "district_info.csv"
+    earlier = ("STATE,STATENAME,DISTRICT,DISTRICTNAME,HDISTRICTNAME,DIST_LGD\n"
+               "33,Tamil Nadu,01,OLD NAME,,\n33,Tamil Nadu,30,KANYAKUMARI,,999\n")
+    f.write_text(earlier, encoding="utf-8")
+    (sandbox / "Import_MasterList" / "TN").mkdir()
+    rep = _import(sandbox, {"S": [ml_row()]}, name="TN/ML_TN_2025-26.xlsx")   # earlier layout: not touched
+    assert any("earlier layout" in i["ERROR"] and i["LEVEL"] == "ERROR" for i in rep.issues)
+    assert f.read_text(encoding="utf-8") == earlier
+    sro = dict(SROCODE="3321", SRONAME="CHENNAI SRO", HSTATENAME="तमिलनाडु")
+    (sandbox / "Import_MasterList" / "TN").mkdir(exist_ok=True)
+    write_excel(sandbox / "Import_MasterList" / "TN" / "ML_TN2_2025-26.xlsx", {"S": [
+        ml_row(**sro), ml_row(EXPT="2", EXPTID="133010114002", **sro),
+        ml_row(DISTRICT="05", DISTRICTNAME="DHARMAPURI", RONAME="MADRAS", EXPTID="133050114001", **sro),
+        ml_row(STATE="", DISTRICT="07", DISTRICTNAME="SALEM", EXPTID="133070114001", **sro)]})  # STATE from EXPTID
+    src = tmp_path / "lgd.xlsx"
+    pd.DataFrame({"STATE": ["33", "33"], "DISTRICT": ["1", "5"], "DISTRICT_LGD": ["602", "573"]}).to_excel(
+        src, sheet_name="Final", index=False)
+    import tools.make_district_info as tool
+    res = tool.build(lgd_source=src, log=lambda _m: None)
+    assert len(res["files"]) == 2 and any("_Processed" in str(p) for p in res["files"])   # processed files read
+    d = lookups.read_csv_str(f)
+    assert list(d.columns) == lookups.DISTRICT_INFO_COLUMNS + ["TIMESTAMP"]
+    assert d[["DIST", "DIST_NM", "RO_NM", "SRO", "SRO_NM", "DIST_LGD"]].values.tolist() == [
+        ["01", "THIRUVALLUR", "CHENNAI", "3321", "CHENNAI SRO", "602"],
+        ["05", "DHARMAPURI", "CHENNAI", "3321", "CHENNAI SRO", "573"],   # RO 332's most used name
+        ["07", "SALEM", "CHENNAI", "3321", "CHENNAI SRO", ""],
+        ["30", "KANYAKUMARI", "", "", "", "999"]]                  # in no Master List: kept, typed code kept
+    assert set(d.STATE_NM) == {"Tamil Nadu"} and set(d.STATE_HNM) == {"तमिलनाडु", ""}
+    assert res["kept"] == [("33", "30")]
+    assert [(c["LEVEL"], c["COLUMN"], c["USED"], c["ALSO"]) for c in res["spellings"]] == [
+        ("RO 332", "RO_NM", "CHENNAI", "MADRAS")]
+    rep = _import(sandbox, {"S": [ml_row()]})                  # the new layout is used by Module 1
+    assert not any("earlier layout" in i["ERROR"] for i in rep.issues)
+    ml = repo.load_masterlist("Tamil Nadu", "2025-26")         # (ML_TN2 was waiting too: imported as well)
+    assert dict(zip(ml.DISTRICT, ml.DIST_LGD)) == {"01": "602", "07": ""}   # 05: RONAME MADRAS, not imported
+    assert any("RONAME 'MADRAS' does not match" in i["ERROR"] for i in rep.issues)
+
+
+def test_name_key():
+    from krishi_soft.core.codes import name_key
+    assert name_key(" Uttar  pradesh ") == name_key("UTTARPRADESH")
+    assert name_key("हनुमानगढ़") == name_key("हनुमानगढ़")          # nukta letter / letter + nukta
+    assert name_key("राजस्‍थान") == name_key("राजस्थान")         # zero-width joiner
+    assert name_key("AYODHYA") != name_key("FAIZABAD")
+
+
+DISTRICT_INFO = ("STATE,STATE_SHORT,STATE_NM,STATE_HNM,RO,RO_NM,RO_HNM,SRO,SRO_NM,SRO_HNM,DIST,DIST_NM,DIST_HNM,"
+                 "DIST_LGD\n"
+                 "33,TN,Tamil Nadu,,332,CHENNAI,,3321,CHENNAI SRO,,01,THIRUVALLUR,,602\n"
+                 "33,TN,Tamil Nadu,,332,CHENNAI,,3321,CHENNAI SRO,,05,DHARMAPURI,,573\n"
+                 "33,TN,Tamil Nadu,,332,CHENNAI,,3321,CHENNAI SRO,,07,SALEM,,\n")
+
+
+def test_district_columns_must_match_district_info(sandbox):
+    (sandbox / "artifacts" / "a00_common_db" / "district_info.csv").write_text(DISTRICT_INFO, encoding="utf-8")
+    d05 = dict(DISTRICT="05", DISTRICTNAME="DHARMAPURI")
+    rows = [ml_row(STATENAME="TAMIL NADU", DISTRICTNAME="Thiruvallur "),                 # case / spaces: same
+            ml_row(SELORDER="02", RONAME="MADRAS", EXPTID="133010214001"),              # RONAME differs
+            ml_row(SELORDER="03", SROCODE="3322", EXPTID="133010314001"),              # SROCODE differs
+            ml_row(SELORDER="04", SROCODE="3321", EXPTID="133010414001"),              # same
+            ml_row(DIST_LGD="573", **d05, EXPTID="133050114001"),                       # own code = district_info's
+            ml_row(DIST_LGD="602", SELORDER="02", **d05, EXPTID="133050214001"),        # code of district 01
+            ml_row(DIST_LGD="574", SELORDER="03", **d05, EXPTID="133050314001"),        # other code than 05's
+            ml_row(DIST_LGD="999", DISTRICT="07", DISTRICTNAME="SALEM", EXPTID="133070114001")]  # 07 has no code
+    rep = _import(sandbox, {"S": rows})
+    ml = repo.load_masterlist("Tamil Nadu", "2025-26")
+    assert sorted(zip(ml.DISTRICT, ml.SELORDER, ml.DIST_LGD)) == [
+        ("01", "01", "602"), ("01", "04", "602"), ("05", "01", "573"), ("07", "01", "999")]
+    assert any("4 row(s) not imported: district columns differ" in m for m in rep.messages)
+    err = pd.read_csv(paths.ml_errors_file("Tamil Nadu"), dtype=str, keep_default_na=False)
+    mine = err[err.PROBLEM.str.contains("does not match district_info.csv")]
+    assert sorted(zip(mine.ROW, mine.COLUMN, mine.VALUE)) == [
+        ("3", "RONAME", "MADRAS"), ("4", "SROCODE", "3322"),
+        ("7", "DISTRICT", "05"), ("7", "DISTRICTNAME", "DHARMAPURI"),             # found by DIST_LGD 602
+        ("8", "DIST_LGD", "574")]
+    assert set(mine.STATE) == {"33"} and set(mine.YEAR) == {"2025-26"}
+    assert mine[mine.COLUMN == "RONAME"].PROBLEM.iloc[0] == (
+        "RONAME 'MADRAS' does not match district_info.csv ('CHENNAI' for STATE 33 DISTRICT 01) — row not imported")
+    assert (sandbox / "artifacts" / "a00_common_db" / "district_info.csv").read_text(encoding="utf-8") == DISTRICT_INFO
+
+
 def test_reference_files_have_one_row_per_key(sandbox):
     common = sandbox / "artifacts" / "a00_common_db"
-    lines = ["STATE,STATENAME,DISTRICT,DISTRICTNAME,HDISTRICTNAME",
+    lines = ["STATE,STATE_NM,DIST,DIST_NM,DIST_HNM",
              "33,Tamil Nadu,01,TIRUVALLUR,",
              "33,Tamil Nadu,1,THIRUVALLUR,",          # same key as above ('1' = '01')
              "33,Tamil Nadu,01,TIRUVALLUR,"]          # exact repeat
     (common / "district_info.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
     rep = _import(sandbox, {"S": [ml_row(), ml_row(EXPT="2", EXPTID="133010114002")]})
     d = lookups.read_csv_str(common / "district_info.csv")
-    assert d[["DISTRICT", "DISTRICTNAME"]].values.tolist() == [["01", "TIRUVALLUR"]]   # first kept, 2 removed
+    assert d[["DIST", "DIST_NM"]].values.tolist() == [["01", "TIRUVALLUR"]]   # first kept, 2 removed
     assert sum("district_info.csv: duplicate row removed" in i["ERROR"] for i in rep.issues) == 2
     c = lookups.read_csv_str(common / "crop_info.csv")
     keys = list(zip(c.STATE, c.SEASON.map(lambda v: v.lstrip("0")), c.CROPCODE.str.zfill(4)))
@@ -158,7 +266,7 @@ def test_import_saves_ml_errors_and_village_columns(sandbox):
     assert errors.STATE.unique().tolist() == ["33"] and errors.YEAR.unique().tolist() == ["2025-26"]
     assert "RO code does not start with the STATE code" in set(errors.PROBLEM)
     ml = repo.load_masterlist("Tamil Nadu", "2025-26")
-    assert list(ml.columns[-2:]) == ["VILL_NM", "VILL_LGD"]
+    assert list(ml.columns[-3:]) == ["DIST_LGD", "VILL_LGD", "VILL_NM"]
     ml.loc[0, ["VILL_NM", "VILL_LGD"]] = ["KANCHIPADI", "123456"]                  # as Module 2 fills them
     repo.save(ml, paths.masterlist_file("Tamil Nadu", "2025-26"))
     _import(sandbox, {"S": [ml_row(), ml_row(EXPT="2", EXPTID="133010114002")]})

@@ -2,6 +2,155 @@ python tools\claude_sessions.py restore
 claude --resume 1a7846d8-4ed4-4eef-910d-61df8de93a53
 
 
+Checks to perform manually:
+- Districts 03/06, 03/20, 29/23 and 29/25 appear under two different SROs.
+- SRO 1810 is named GUWAHATI in some files and SILCHAR in others.
+
+
+
+
+
+
+
+
+
+
+
+
+
+on the home page of the app, Remove description text from "Import Master List", "Edit Districts" and "Edit Crops" rectangular box.
+Make all the boxes dynamically adjust the width as per the space required to show the content. Don't keep any extra space in the rectangular boxes.
+on sub-module 1.3 home page, also provide another drop down to select the season before submitting.
+
+
+
+
+
+
+
+
+
+bring the functionality of sub-module 1.2 and 1.3 on the home page of the app on the right side of "Import Master List" recangular box. Make this box smaller and put two more boxes side by side, one for sub-module 1.2 and another for 1.3
+after selecting a state on the home page of the app, don't show module 1, make the UI as it was before.
+
+
+
+
+
+
+
+
+
+redefine module 1:
+	**Module 1**
+		Name: Master List
+		Clicking Module 1 will directly take to sub-module 1.1. Below are Details
+
+	***Sub-Module 1.1***
+		Move the already working module 1 to this sub module entirely and change any dependent code accordingly.
+
+	***Sub-Module 1.2***
+		Name: Edit Districts
+		input data: "artifacts\a00_common_db\district_info.csv"
+		process: On screen UI will give Dropdown to select a State Code. After selecting a state, submit button will enable. upon pressing submit, below will show the list of rows for this state from district.csv. Allow user to add a new row. Also, Allow user to edit any row for RO,RO_NM,RO_HNM,SRO,SRO_NM,SRO_HNM,DIST_NM,DIST_HNM. if any column value is left blank on screen, Save button will not enable for clicking. Upon clicking the Save button, the edited row will be checked for duplicacy on DIST_LGD as well as on the combination of STATE and DISTRICT. if found duplicate in whole district_info.csv, show error on the screen else save the updated row to district_info.csv along with timestamp for the row.
+		output data: "artifacts\a00_common_db\district_info.csv"
+
+	***Sub-Module 1.3***
+		Name: Edit Crops
+		input data: "artifacts\a00_common_db\crop_info.csv"
+		process: On screen UI will give Dropdown to select a State Code. After selecting a state, submit button will enable. upon pressing submit, below will show the list of rows for this state from crop_info.csv. Allow user to add a new row. Also, Allow user to edit any row for SEASON,CROPCODE,CROPNAME,CROP_CD,CROP_NM,MAX_WEIGHT,DRIAGE_RATIO,RECOVERY_RATIO,CONVERSION_FACTOR. if CROPCODE value is left blank on screen, Save button will not enable for clicking. Upon clicking the Save button, the edited row will be checked for duplicacy on the combination of STATE,SEASON,CROPCODE,CROPNAME,CROP_CD,CROP_NM. if found duplicate in whole crop_info.csv, show error on the screen else save the updated row to crop_info.csv along with timestamp for the row.
+		output data: "artifacts\a00_common_db\crop_info.csv"
+
+
+
+
+
+
+
+
+
+
+
+
+
+in module 1, while importing MasterList:
+	1) if imported row doesn't have DIST_LGD, fetch it from district_info.csv with a combination of STATE and DISTRICT
+	2) if imported row has DIST_LGD or a combination of STATE and DISTRICT, then match values of columns SHORTSTATE, STATENAME, HSTATENAME, ROCODE, RONAME, HRONAME, SROCODE, SRONAME, HSRONAME, DISTRICTNAME, HDISTRICTNAME from district_info.csv, in case of any mismatch, don't import the row and capture this error in Import_ML_errors.csv.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+modify file "artifacts\a00_common_db\district_info.csv" to contain below columns along with mapping from MasterList excel files in "Import_MasterList" folder and subfolders.
+district_info.csv | All Excel files
+STATE | STATE
+STATE_SHORT | SHORTSTATE
+STATE_NM | STATENAME
+STATE_HNM | HSTATENAME
+RO | ROCODE
+RO_NM | RONAME
+RO_HNM | HRONAME
+SRO | SROCODE
+SRO_NM | SRONAME
+SRO_HNM | HSRONAME
+DIST | DISTRICT
+DIST_NM | DISTRICTNAME
+DIST_HNM | HDISTRICTNAME
+
+after generating the values above, the process to generate DISTRICT_LGD is:
+Sheet "Final" of file "test-data\09_From_Karan\LGD Codes\LGD_Sheet(F).xlsx" contains mapping of districts. use the combination of STATE and DISTRICT to lookup the value of DISTRICT_LGD and write it in district_info.csv
+
+after doing this, make sure all the dependent code is edited for updated column names in district_info.csv
+
+
+
+
+
+to be developed:
+				in module 1, while importing MasterList, based on DISTRICT value in input data, make sure the values of STATE,STATENAME,ROCODE,RONAME,SROCODE,SRONAME,HSRONAME,DISTRICTNAME,HDISTRICTNAME matches from district_info.csv, if not, then use the values from district_info.csv. DIST_LGD in district_info.csv is the primary key. make sure no duplicate DIST_LGD exists.
+
+
+
+
+
+
+
+
+
+
+
+
+in module 1, while importing MasterList, create one new column "DIST_LGD" in output data. Make the order of columns like "DIST_LGD", "VILL_LGD", "VILL_NM" for the last 3 columns. Sheet "Final" of file "test-data\09_From_Karan\LGD Codes\LGD_Sheet(F).xlsx" contains mapping of districts. use the combination of STATE and DISTRICT to lookup the value of DISTRICT_LGD. Add the DIST_LGD code to the file "artifacts\a00_common_db\district_info.csv" for the code to refer any time in future. Make sure to import DIST_LGD from this csv while importing MasterList.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 on application home page, all the state name tiles should be aligned to the top and left of the window.
 

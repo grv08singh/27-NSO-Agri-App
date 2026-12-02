@@ -1078,3 +1078,185 @@ longer open questions.
 own gap so the first tile lines up with the *Select a State* heading and the cards above) instead of centred; size,
 wrapping and font fitting unchanged.
 **Files** `krishi_soft/ui/home.py`; README §5 Home.
+
+## 2026-12-02 — Module 1: DIST_LGD (district LGD code) in the Master List
+
+**Request** (owner): a new Master List column `DIST_LGD`, looked up on STATE + DISTRICT in sheet *Final* of
+`test-data/09_From_Karan/LGD Codes/LGD_Sheet(F).xlsx` (`DISTRICT_LGD`), stored in
+`artifacts/a00_common_db/district_info.csv` for later use and imported from that CSV; the last three columns
+`DIST_LGD, VILL_LGD, VILL_NM`.
+
+**Design** (README Module 1, §4.4, §8 F41)
+- `tools/add_district_lgd.py` (one-off, re-runnable): reads the sheet (read only), keys padded to 2 digits, a key
+  repeated with different codes is skipped and listed (the sheet's 4 repeats agree), then
+  `lookups.set_district_lgd()` writes the `DIST_LGD` column into district_info.csv (appended after the owner's
+  columns; other values untouched). Run on this installation: 623 of 624 districts filled; 33/30 KANYAKUMARI is not in
+  the sheet (blank).
+- `lookups.district_lgd()` reads the codes back; `DISTRICT_INFO_COLUMNS` gains `DIST_LGD` (blank for districts that
+  Module 1 adds later).
+- Module 1 `_save`: `DIST_LGD` for every row of the saved Master List (new and old rows); not part of the change
+  signature, so it does not renew TIMESTAMP; column order `… TIMESTAMP, DIST_LGD, VILL_LGD, VILL_NM`; a WARNING per
+  state lists districts without a code.
+
+**Files** `krishi_soft/core/lookups.py`, `modules/m01_master_list/service.py`, `tools/add_district_lgd.py` (new),
+`artifacts/a00_common_db/district_info.csv` (DIST_LGD column), tests `test_m01_master_list.py`; README.
+
+**Verification**: 66 tests pass (new: codes written by the tool from a small Final sheet, imported into the Master
+List, new district blank + warning, column order). Real district_info.csv: same 624 rows and values, plus DIST_LGD.
+The installation's Master Lists get the column at the next *Import Master List* (their source files are still in
+`Import_MasterList/`).
+
+## 2026-12-02 — district_info.csv: state / RO / SRO / district columns from the Master Lists
+
+**Request** (owner): `district_info.csv` with the columns `STATE, STATE_SHORT, STATE_NM, STATE_HNM, RO, RO_NM,
+RO_HNM, SRO, SRO_NM, SRO_HNM, DIST, DIST_NM, DIST_HNM` mapped from the Master List columns `STATE, SHORTSTATE,
+STATENAME, HSTATENAME, ROCODE, RONAME, HRONAME, SROCODE, SRONAME, HSRONAME, DISTRICT, DISTRICTNAME, HDISTRICTNAME` of
+the Excel files in `Import_MasterList` and its sub-folders; then `DIST_LGD` from sheet *Final* of `LGD_Sheet(F).xlsx`
+(STATE + DISTRICT → DISTRICT_LGD); all dependent code on the new column names.
+
+**Design** (README §4.4, Module 1 step 5, §8 F42)
+- `lookups.DISTRICT_INFO_FROM_ML` holds the mapping; `DISTRICT_INFO_COLUMNS` = its keys + `DIST_LGD`; key
+  `DISTRICT_KEY = STATE + DIST`.
+- `lookups.district_rows(master list rows)`: one row per STATE + DIST, each value the most used one (case/space
+  variants count as one), chosen per level — state columns over the state, RO / SRO names over every row of the RO /
+  SRO code, codes and district names over the district — so an office is spelt one way; returns the values seen spelt
+  differently.
+- `tools/make_district_info.py` (re-runnable): reads every Master List workbook below `Import_MasterList`
+  (`_Processed/` included; STATE from EXPTID when missing), writes the file, keeps districts no Master List has and
+  DIST_LGD typed for districts the LGD sheet lacks (reads the earlier layout too), then runs
+  `tools/add_district_lgd.py`. Run here: 41 files, 624 districts (same keys as before), DIST_LGD 623 (33/30 KANYAKUMARI
+  blank, unchanged), 89 spelling differences listed; 10 DIST_NM differ from the earlier file (most used over all
+  files now). Codes that disagree: districts 03/06, 03/20, 29/23, 29/25 in two SROs; SRO 1810 named GUWAHATI and
+  SILCHAR.
+- Module 1: `add_missing_districts(rows)` appends new districts with all columns from the import (no longer the state
+  name from state_info.csv); warning per differing value of a new district; `district_lgd` / `set_district_lgd` on
+  STATE + DIST. A file of the earlier layout (no DIST column) is never guessed at: Module 1 reports an ERROR and leaves
+  it, `set_district_lgd` raises — rebuild with the tool. No other module reads district_info.csv.
+
+**Files** `krishi_soft/core/lookups.py`, `modules/m01_master_list/service.py`, `tools/make_district_info.py` (new),
+`tools/add_district_lgd.py` (docstring), `artifacts/a00_common_db/district_info.csv` (rebuilt), tests
+`test_m01_master_list.py`; README.
+
+**Verification**: 67 tests pass (new: earlier layout left untouched with an error; tool builds from a drop folder and
+`_Processed/`, STATE from EXPTID, RO name chosen per RO, old-only district and typed code kept, LGD filled; Module 1
+then imports DIST_LGD). Real file compared with the previous one: same 624 keys, identical DIST_LGD, no blank value
+except KANYAKUMARI's code.
+
+## 2026-12-02 — Module 1: district columns checked against district_info.csv; DIST_LGD from the file
+
+**Request** (owner): while importing a Master List, (1) a row without `DIST_LGD` gets it from district_info.csv
+(STATE + DISTRICT); (2) a row with `DIST_LGD` or STATE + DISTRICT must match `SHORTSTATE, STATENAME, HSTATENAME,
+ROCODE, RONAME, HRONAME, SROCODE, SRONAME, HSRONAME, DISTRICTNAME, HDISTRICTNAME` of district_info.csv; on any
+mismatch the row is not imported and the error goes to Import_ML_errors.csv.
+
+**Design** (README Module 1 steps 2 and 5, §4.4, §8 F43)
+- `reader.ALIASES`: an optional `DIST_LGD` column (`DISTRICT_LGD`, `DISTLGD`, `DISTRICTLGD`) is read.
+- `service.district_mismatches(rows, info)`: the district is found by the row's DIST_LGD when exactly one district has
+  that code (STATE and DISTRICT then compared too), else by STATE + DISTRICT (the row's DIST_LGD then compared with
+  the district's, when both exist). Names via the new `codes.name_key` (NFC, invisible characters dropped, no spaces,
+  upper case), codes ignoring leading zeros; blank cells not compared. `_check_district_values` runs after
+  district_info.csv got this import's new districts, leaves the rows out, one ERROR per differing cell (FILE, SHEET,
+  ROW, COLUMN, VALUE, STATE, YEAR) and a count message.
+- `_save`: DIST_LGD = district_info's code, else the row's own; `_report_missing_dist_lgd` skips rows with their own.
+- `lookups.load_district_info()` (also used by `district_lgd`); `_spellings` groups by `name_key` and writes the
+  chosen spelling with single spaces (a name with a line break inside, CHHOTA UDEPUR, no longer wins). district_info.csv
+  rebuilt: same values except that name's form; 84 spelling differences listed (was 89 — 5 Hindi pairs differed only
+  invisibly).
+- Effect measured on the 41 workbooks (not imported — the real Master Lists and files are untouched): 3,576 of
+  88,476 rows would be left out (4 %; Karnataka 1,634 of 4,838; Rajasthan 670; UP 584) — mostly older / newer names
+  in some files (BANGALORE / BENGALURU, GULBARGA / KALABURGI, FAIZABAD / AYODHYA, GANGANAGAR / SRI GANGANAGAR) and
+  Punjab districts 03/06, 03/20 under another SRO.
+
+**Files** `krishi_soft/core/codes.py`, `core/lookups.py`, `modules/m01_master_list/reader.py`, `service.py`,
+`checks.py` (docstring), `artifacts/a00_common_db/district_info.csv`; tests `test_m01_master_list.py`; README.
+
+**Verification**: 69 tests pass (new: `name_key`; a sheet with case/space variants imported, RONAME / SROCODE
+differences, a DIST_LGD of another district, a DIST_LGD other than the district's left out with their
+Import_ML_errors.csv lines; DIST_LGD fetched, own DIST_LGD kept where district_info.csv has none).
+
+## 2026-12-02 — Module 1 redefined: Master List (1.1 Import, 1.2 Edit Districts, 1.3 Edit Crops)
+
+**Request** (owner): Module 1 "Master List", opening sub-module 1.1; 1.1 = the working Module 1 moved there; 1.2 Edit
+Districts and 1.3 Edit Crops: State code dropdown → Submit (enabled after a pick) → the state's rows of
+district_info.csv / crop_info.csv; add a row or edit one (1.2: RO, RO_NM, RO_HNM, SRO, SRO_NM, SRO_HNM, DIST_NM,
+DIST_HNM; 1.3: SEASON, CROPCODE, CROPNAME, CROP_CD, CROP_NM, MAX_WEIGHT, DRIAGE_RATIO, RECOVERY_RATIO,
+CONVERSION_FACTOR); Save enabled only with no blank field (1.2) / CROPCODE filled (1.3); on Save a row repeating
+DIST_LGD or STATE + DISTRICT (1.2), STATE + SEASON + CROPCODE + CROPNAME + CROP_CD + CROP_NM (1.3) anywhere in the
+file is an on-screen error, else the row is saved with a timestamp.
+
+**Design** (README §3 point 4, §5, Module 1, §8 F44)
+- Registry: heading `1 Master List` + `1.1 Import Master List` (`page_import.py`: tile, Open input folder, files
+  waiting, the run report on the page — the Home card and `components.report_dialog` removed),
+  `1.2 Edit Districts`, `1.3 Edit Crops` (`page_edit.py`, one base page). `ModuleSpec.needs_state`: Module 1 and 2
+  work without a State; Home's new *Master List* tile opens the workspace at Module 1 (`MainWindow.open_module`), so a
+  first import is possible before any state tile is active; the other modules' buttons are disabled while no State is
+  chosen (theme: dimmed).
+- `edit_info.py` (no tkinter): rows of a state with their file position (`_ROW`, hidden), `new_district` /
+  `new_crop`, `district_blanks` / `crop_blanks` (drive the Save button), `save_district` / `save_crop`: numbers
+  checked, duplicates over the whole file except the row itself, the row must still be where it was shown, written in
+  place / appended with `TIMESTAMP`; other rows and the file's own columns kept. Editable beyond the list: DIST and
+  DIST_LGD for a new row (they are the keys checked), DIST_LGD for a row without one (KANYAKUMARI, else never
+  savable), state columns for a state with no row.
+- `lookups.INFO_TIMESTAMP`; `set_district_lgd` keeps the code of a row with a TIMESTAMP; `make_district_info.py` keeps
+  such rows as they are (screen edits are not lost on a rebuild); `check_district_info` public.
+- Theme: read-only entries shaded.
+
+**Found** 4 rows of district_info.csv share a DIST_LGD (Uttarakhand 05/01 + 05/15 UTTARKASHI 57, 05/11 + 05/14
+NAINITAL plains / hills 51) — under the duplicate rule they cannot be saved; left for the owner.
+
+**Files** `krishi_soft/modules/registry.py`, `modules/m01_master_list/edit_info.py` (new), `page_edit.py` (new),
+`page_import.py` (new), `checks.py` (docstring), `ui/home.py`, `ui/main_window.py`, `ui/components.py`, `ui/theme.py`,
+`core/lookups.py`, `tools/make_district_info.py`; tests `test_m01_edit_info.py` (new), `test_m01_master_list.py`;
+README.
+
+**Verification**: 76 tests pass (registry; district edit, blanks, duplicates on DIST_LGD and STATE + DIST across
+states, non-numbers, new row, moved row; crop edit, numbers, duplicates with '01' = '1' and case, new row, value read
+by the app; state list; rebuild keeps a screen-edited row). Screenshots at 1400 x 900 on the real files (no write —
+checked by checksum): Home tile, workspace without a State (modules 3–8 dimmed), 1.2 Uttarakhand rows / a picked
+row / a new row refused for DIST 01 and DIST_LGD 57, 1.3 Tamil Nadu crops with Save disabled for a blank CROPCODE.
+
+## 2026-12-03 — Module 1 back on the Home page: three boxes (Import Master List, Edit Districts, Edit Crops)
+
+**Request** (owner): bring 1.2 and 1.3 to the Home page, right of the "Import Master List" box; make that box smaller
+and put two boxes side by side for 1.2 and 1.3; after selecting a state, no Module 1 — the UI as before.
+
+**Design** (README §3 point 4, §5, Module 1, §8 F45)
+- Home: right of the Year card a frame with three cards in grid columns of equal weight (`home._box`: title row,
+  text wrapped at a fixed width, button row at the bottom). *Import Master List* = the earlier import (background
+  task + `report_dialog`), *Open input folder* beside its title so the three boxes stay the same height; *Edit
+  Districts* / *Edit Crops* open `page_edit.open_editor(home, DistrictsPage / CropsPage)`: a Toplevel with a scrolling
+  holder and the editor page, one per editor (raised and its state list re-read on a second click).
+- First try used equal-width (`uniform`) columns: every box took the import box's width and the page outgrew a
+  1100 px window; now the boxes ask only for their contents (text wrap 185 design px) and share the rest.
+- Restored to as before 2026-12-02 F44: `registry.py` (Module 2 first, no Module 1, no `needs_state`),
+  `main_window.py` (no nav disabling, no `open_module`), `components.py` (`report_dialog`), the nav-button theme;
+  `m01_master_list/page_import.py` removed. Kept: `edit_info.py`, `page_edit.py`, read-only entry shading.
+
+**Files** `krishi_soft/ui/home.py`, `modules/m01_master_list/page_edit.py`, `modules/registry.py`,
+`ui/main_window.py`, `ui/components.py`, `ui/theme.py`; tests `test_m01_edit_info.py`; README.
+
+**Verification**: 76 tests pass. Screenshots on the real files (read only): Home at 1400 x 900 and 1100 x 760 (no
+horizontal scroll), the Edit Districts window with Tamil Nadu's rows and a picked row, the same window returned on a
+second click, the workspace after a state tile starting at Module 2.
+
+## 2026-12-03 — Home boxes without descriptions, sized to content; Season dropdown in 1.3 Edit Crops
+
+**Request** (owner): remove the description text from the Import Master List, Edit Districts and Edit Crops boxes;
+every box only as wide as its content, no extra space; in 1.3 a Season dropdown to pick before Submit.
+
+**Design** (README §5 Home, Module 1.3, §8 F46)
+- `home._box(top, title)`: a card packed left in the top row (no expand, `fill="y"`), its title, its buttons at the
+  bottom. The width is the larger of the title and the buttons; the free space stays right of the last box. *Open
+  input folder* moved beside the *Import Master List* tile (the title row then needs no button).
+- 1.3: `CropsPage.add_filters` adds *Season* between State code and Submit. Picking a state fills it from
+  `edit_info.season_choices(state)` (crop_info.csv seasons ∪ the state's Master List SEASONCODEs, SEASONNAME of the
+  newest year; one season is chosen by itself); Submit needs both. `crop_rows(state, season)` filters (leading
+  zeros ignored), *Add new row* fills SEASON. The base page got the hooks `add_filters`, `_state_picked`,
+  `heading_text`; 1.2 is unchanged.
+
+**Files** `krishi_soft/ui/home.py`, `modules/m01_master_list/page_edit.py`, `modules/m01_master_list/edit_info.py`;
+tests `test_m01_edit_info.py` (`test_crops_by_season`); README.
+
+**Verification**: 77 tests pass. Screenshots on the real files (read only, checksums unchanged): Home at 1100 x 760
+and 1400 x 900 (boxes tight, no scroll bar); Edit Crops, Tamil Nadu → seasons `1 — KHARIF`, `4 — RABI`, Submit
+disabled until a season is picked, SEASON 4 → 18 rows, a new row prefilled with SEASON 4.

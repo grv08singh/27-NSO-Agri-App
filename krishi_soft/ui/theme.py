@@ -124,6 +124,8 @@ def apply_theme(root: tk.Tk) -> ttk.Style:
     s.map("TEntry", bordercolor=[("focus", P["primary"])], lightcolor=[("focus", P["primary_light"])])
     s.configure("TCombobox", fieldbackground=P["surface"], background=P["primary_light"], arrowcolor=P["primary_dark"],
                 bordercolor=P["border"], padding=pad(4))
+    s.map("TEntry", fieldbackground=[("readonly", P["disabled_bg"]), ("disabled", P["disabled_bg"])],
+          foreground=[("disabled", P["disabled_fg"])])                      # read-only fields look so (Module 1.2)
     s.map("TCombobox", fieldbackground=[("readonly", P["surface"]), ("disabled", P["disabled_bg"])],
           bordercolor=[("focus", P["primary"])], arrowcolor=[("disabled", P["disabled_fg"])])
 

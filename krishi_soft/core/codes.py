@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 import re
+import unicodedata
 
 _INT_FLOAT = re.compile(r"^(\d+)\.0+$")
 
@@ -51,6 +52,17 @@ def crop_cd(code) -> str:
     """
     s = crop4(code)
     return s[:2] if s.isdigit() and len(s) == 4 else ""
+
+
+_INVISIBLE = dict.fromkeys(map(ord, "​‌‍⁠﻿­"))   # zero-width / soft hyphen
+
+
+def name_key(value) -> str:
+    """A name as compared (README §8 F43): Unicode NFC, invisible characters dropped, no spaces, upper case —
+    'Uttar Pradesh' == 'UTTARPRADESH'; Hindi spelt with a nukta letter or letter + nukta, or with a zero-width
+    joiner, compares equal."""
+    s = unicodedata.normalize("NFC", clean(value)).translate(_INVISIBLE)
+    return "".join(s.upper().split())
 
 
 def code_eq(a, b) -> bool:

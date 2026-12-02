@@ -1,6 +1,7 @@
 """Master List checks of test-data/10_ML_checks/masterlist_checks.py (the KrishiSoft rules), on the rows Module 1
 read from one file (all its sheets). Problems are reported (Import_ML_errors.csv, the run report); rows are not
-rejected for them — only rows without a usable Exp-ID are left out, as before (README §6 Module 1, §8 F24).
+rejected for them — only rows without a usable Exp-ID are left out, as before (README §6 Module 1, §8 F24), and
+rows whose state / RO / SRO / district columns differ from district_info.csv (service.district_mismatches, F43).
 
 check_file(df, present) -> list of issues {SHEET, ROW, COLUMN, VALUE, PROBLEM}
   df:      the file's rows, Module 1 columns + _SHEET, _ROW (Excel row)

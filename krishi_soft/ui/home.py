@@ -1,4 +1,5 @@
-"""Home page: farm banner, Year dropdown, 'Import Master List' tile (Module 1), 4 x 6 grid of state tiles.
+"""Home page: farm banner, Year dropdown, the Module 1 boxes (Import Master List, Edit Districts, Edit Crops — the
+two editors open in their own window), 4 x 6 grid of state tiles.
 
 The tile grid takes TILE_AREA (70 %) of the width and height left for it, at its top left; a long state name wraps inside its
 tile and the tiles' font is the largest that fits every name (fit_tile_font), so it follows the Windows scaling, the
@@ -11,6 +12,7 @@ from tkinter import ttk
 from krishi_soft.core import lookups, repo
 from krishi_soft.core.paths import import_masterlist_dir, safe_name
 from krishi_soft.modules.m01_master_list import service as m01
+from krishi_soft.modules.m01_master_list.page_edit import CropsPage, DistrictsPage, open_editor
 from krishi_soft.ui.components import card, open_folder, report_dialog, show_error, tile_button
 from krishi_soft.ui.theme import FONT, FieldBanner
 from krishi_soft.ui.scaling import px
@@ -64,7 +66,7 @@ class HomeFrame(ttk.Frame):
 
         top = ttk.Frame(body)
         top.pack(fill="x")
-        year_card = card(top)
+        year_card = card(top)                  # every top box as wide as its content (owner, 2026-12-03, F46)
         year_card.pack(side="left", fill="y")
         ttk.Label(year_card, text="Agricultural year", style="CardTitle.TLabel").pack(anchor="w")
         self.year_box = ttk.Combobox(year_card, state="readonly", width=14, font=("Segoe UI", 12))
@@ -73,19 +75,16 @@ class HomeFrame(ttk.Frame):
         self.year_hint = ttk.Label(year_card, style="CardSub.TLabel")
         self.year_hint.pack(anchor="w")
 
-        import_card = card(top)
-        import_card.pack(side="left", fill="both", expand=True, padx=(px(16), 0))
-        ttk.Label(import_card, text="Master List", style="CardTitle.TLabel").pack(anchor="w")
-        ttk.Label(import_card, style="CardSub.TLabel",
-                  text="Place the state Master List workbooks (file name must contain the year, e.g. 2025-26) "
-                       "in the input folder, then import. Imported files move to its _Processed sub-folder."
-                  ).pack(anchor="w", pady=(2, 10))
-        row = ttk.Frame(import_card, style="CardInner.TFrame")
-        row.pack(anchor="w")
-        tile_button(row, "Import Master List", self._import).pack(side="left")
-        ttk.Button(row, text="Open input folder",
-                   command=lambda: open_folder(import_masterlist_dir(), create=True)).pack(
-            side="left", padx=12)
+        # Module 1: three boxes right of the year card, each as wide as its title and buttons, no description
+        # (owner, 2026-12-02 F45, 2026-12-03 F46)
+        imp = self._box(top, "Import Master List")
+        tile_button(imp, "Import Master List", self._import, small=True).pack(side="left")
+        ttk.Button(imp, text="Open input folder",
+                   command=lambda: open_folder(import_masterlist_dir(), create=True)).pack(side="left", padx=(px(10), 0))
+        dist = self._box(top, "Edit Districts")
+        tile_button(dist, "Edit Districts", lambda: open_editor(self, DistrictsPage), small=True).pack(side="left")
+        crop = self._box(top, "Edit Crops")
+        tile_button(crop, "Edit Crops", lambda: open_editor(self, CropsPage), small=True).pack(side="left")
 
         head = ttk.Frame(body)
         head.pack(fill="x", pady=(px(20), px(6)))
@@ -111,6 +110,26 @@ class HomeFrame(ttk.Frame):
             b.grid(row=i // COLS, column=i % COLS, sticky="nsew", padx=px(TILE_GAP), pady=px(TILE_GAP))
             self.tiles.append(b)
         self.refresh()
+
+    @staticmethod
+    def _box(top: ttk.Frame, title: str) -> ttk.Frame:
+        """One Module 1 box: its title, its buttons at the bottom; as wide as these need (packed left, no expand)
+        and as high as the year card. Returns the frame for its buttons."""
+        c = card(top)
+        c.pack(side="left", fill="y", padx=(px(16), 0))
+        ttk.Label(c, text=title, style="CardTitle.TLabel").pack(anchor="w")
+        row = ttk.Frame(c, style="CardInner.TFrame")
+        row.pack(anchor="w", side="bottom")
+        return row
+
+    def _import(self) -> None:
+        def done(rep, err):
+            if err:
+                show_error("Import Master List failed", err)
+                return
+            self.refresh()
+            report_dialog(self, rep, "Master List has errors")
+        self.app.run_task("Importing Master Lists…", lambda progress: m01.import_master_lists(progress), done)
 
     def _fit_font(self, width: int, height: int) -> None:
         """Tile font and wrap width for the tiles' present size (every state name fits its tile)."""
@@ -159,12 +178,3 @@ class HomeFrame(ttk.Frame):
         year = self.app.ctx.year
         self.grid_hint.configure(text=f"{active} state(s) have a Master List for {year}" if year
                                  else "Import a Master List to activate the state tiles")
-
-    def _import(self) -> None:
-        def done(rep, err):
-            if err:
-                show_error("Import Master List failed", err)
-                return
-            self.refresh()
-            report_dialog(self, rep, "Master List has errors")
-        self.app.run_task("Importing Master Lists…", lambda progress: m01.import_master_lists(progress), done)
