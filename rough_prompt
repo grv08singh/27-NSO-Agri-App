@@ -9,6 +9,35 @@ Checks to perform manually:
 
 
 
+beautify the UI of whole app using some glossy looking theme based on agricultural pastel color pallete.
+
+on the home page of every module or sub-module, remove the description text from the window.
+
+Just above the state tiles, place two cards:
+	1) first card showing "x/y states with ML" where y is total number of states, and x is the number of states for which Master List has been imported.
+	2) second card showing "z experiments" where z is the number rows in all MasterList imported till now.
+
+on app home page, in "Import Master List" rectangular box, provide an option to select one or multiple state and delete already existing MasterList for selected year.
+
+in sub-module 1.2 and 1.3, give option to delete one or multiple rows for district as well as crops.
+
+in module 2, while landing on the home page, if schedules have already been imported before, load them.
+
+in module 3, while landing on the home page, don't show already created Control Register.
+
+in module 5, "View Schedule" button is cropped on different scale/resolution of the screens. make sure the button is visible completely at the bottom on each type of scaling, resolution or screen size.
+
+in module 6, for a particular combination of Season and Sample, once a crop row is validated, Don't show it for validation again until and unless the input files have updated values.
+
+in all sub-modules of module 7, "Open Estimates Folder" button should be enabled all the time. if the folder is not present, create it on pressing this button and then open.
+
+in module 7.1, for a particular combination of Season and Sample, once a crop estimate is prepared, disable that crop for preparing again until and unless the validated data row has updated values.
+
+in module 7.2, for a particular combination of Season and Sample, once a crop_cd IA sheet has been prepared and present at output location, disable that crop from preparing IA Sheet again until and unless module 7.1 output files have updated values for that Crop_cd.
+
+in module 7.3, for a particular combination of Season and Sample, once a Crop_Cd T-test has been prepared and present at output location, disable that crop from preparing T-test again until and unless module 7.1 output files have updated values for that Crop_cd.
+
+in module 7.4, for selected Season, once a Crop_Cd Confidential Sheet has been prepared and present at output location, disable that crop from preparing T-test again until and unless module 7.3 output files have updated values for that Crop_cd.
 
 
 
