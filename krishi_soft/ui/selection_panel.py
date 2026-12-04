@@ -1,4 +1,4 @@
-"""The Season | Sample | Crop selection panel of Module 6, shared by Modules 3, 4, 6 and 7 (README §8 F31, F32): cards
+"""The Season | Sample | Crop selection panel of Module 6.1, shared by Modules 3, 4, 6 and 7 (README §8 F31, F32): cards
 side by side. Season: radio buttons (one). Sample: radio buttons (one), tick boxes (several) or no card. Crop: tick
 boxes (several; 'Select All' / 'Clear All' above them unless bulk=False), radio buttons (one) or no card.
 Nothing is selected until the page calls select_first() (first season, and first sample when asked) or the user picks.

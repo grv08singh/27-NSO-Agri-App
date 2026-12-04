@@ -1,12 +1,12 @@
-"""7.4 Confidential Sheet — service (no tkinter). README §6, Module 7.4.
+"""6.5 Confidential Sheet — service (no tkinter). README §6, Module 6.5.
 
 Port of sheet conf('P) of test-data/04_estimate/T-test and Confidential/double-fold T-test/02 State.xlsx, same
 formulas and layout (columns B–W, rows 3–29 of the sheet): one row per agency केन्द्रीय / राज्य / एकीकृत with
 (2) current yield (% S.E.), (3) previous-year yield (% S.E. = ROUND(√V·100/Y, 1) for Central, 2 for State and
 Pooled, as the sheet), (4) GCES yield (% S.E.) of the reference year, (5) = ((2) − (3))·100/(3) and
-(6) = ((2) − (4))·100/(4) with * when the 7.3 test is significant, (7) planned, (8) analysed (Pooled = Central +
+(6) = ((2) − (4))·100/(4) with * when the 6.4 test is significant, (7) planned, (8) analysed (Pooled = Central +
 State), (9) = (8)·100/(7). Remarks (2) and (3) are typed on the page and kept in All_Crops.csv.
-Input: All_Crops.csv of this year (7.3 estimates) and of the previous year; CES from 7.2 (this year or the latest
+Input: All_Crops.csv of this year (6.4 estimates) and of the previous year; CES from 6.3 (this year or the latest
 of the 5 years before).
 """
 from __future__ import annotations
@@ -19,10 +19,10 @@ from krishi_soft.core import office, paths
 from krishi_soft.core.cells import Cell, Form, Placed
 from krishi_soft.core.codes import clean
 from krishi_soft.core.years import shift_label
-from krishi_soft.modules.m07_estimates import excel, store
-from krishi_soft.modules.m07_estimates.info import SHEET_ORDER
-from krishi_soft.modules.m07_estimates.selection import crop_groups
-from krishi_soft.modules.m07_estimates.ttest import xround
+from krishi_soft.modules.m06_estimates import done, excel, store
+from krishi_soft.modules.m06_estimates.info import SHEET_ORDER
+from krishi_soft.modules.m06_estimates.selection import crop_groups
+from krishi_soft.modules.m06_estimates.ttest import xround
 
 SHEET = "Confidential"
 OLD_SHEET = "Confidential Sheet"                 # name before 2026-11-29, dropped on save
@@ -98,13 +98,17 @@ def crop_nm_of(state: str, year: str, season: str, crop_cd: str) -> str:
 
 
 def ready(state: str, year: str, season: str, season_name: str, crop_cd: str) -> bool:
-    """True when 7.3 has saved estimates for this crop (the button is enabled only then)."""
+    """True when 6.4 has saved estimates for this crop (the button is enabled only then). Yields typed in 6.3 / 7.3
+    (SOURCE 'entered in …') do not count (F51)."""
     try:
         crop_nm_of(state, year, season, crop_cd)
     except ValueError:
         return False
     rows = store.crop_rows(store.all_crops(state, year, season_name), season, crop_cd)
-    return not rows.empty and rows["YIELD"].map(lambda v: _f(v) is not None).any()
+    if rows.empty:
+        return False
+    computed = rows[~rows["SOURCE"].map(clean).str.startswith("entered")] if "SOURCE" in rows else rows
+    return computed["YIELD"].map(lambda v: _f(v) is not None).any()
 
 
 # ---------------------------------------------------------------- the sheet's formulas
@@ -113,7 +117,7 @@ def agency_row(agency: str, e: dict, p: dict, cy: float | None, cse: float | Non
     y = _f(e.get("YIELD"))
     py, pv = _f(p.get("YIELD")), _f(p.get("VARIANCE"))
     if pv is None and py is not None and _f(p.get("PCT_SE")) is not None:
-        pv = (py * _f(p.get("PCT_SE")) / 100) ** 2                        # typed in 7.2 as yield(%SE)
+        pv = (py * _f(p.get("PCT_SE")) / 100) ** 2                        # typed in 6.3 as yield(%SE)
     pse = xround(math.sqrt(pv) * 100 / py, PREV_SE_PLACES[agency]) if py and pv is not None and pv >= 0 else None
     star = lambda sig: "*" if y is not None and clean(sig) == "Significant" else ""   # R14, T14
     return {"yield": y, "pct_se": _f(e.get("PCT_SE")), "prev": py, "prev_se": pse, "ces": cy, "ces_se": cse,
@@ -135,7 +139,7 @@ def finish(rows: dict[str, dict]) -> None:
 def compute(state: str, year: str, season: str, season_name: str, crop_cd: str) -> ConfidentialResult:
     crop_nm = crop_nm_of(state, year, season, crop_cd)
     if not ready(state, year, season, season_name, crop_cd):
-        raise ValueError(f"No T-test results for {crop_nm} — complete 7.3 T-test first")
+        raise ValueError(f"No T-test results for {crop_nm} — complete 6.4 T-test first")
     cur = store.all_crops(state, year, season_name)
     prev_year = shift_label(year, -1)
     prev = store.all_crops(state, prev_year, season_name)
@@ -147,13 +151,13 @@ def compute(state: str, year: str, season: str, season_name: str, crop_cd: str) 
         p = store.crop_row(prev, season, crop_cd, agency)
         rows[agency] = agency_row(agency, e, p, cy, cse)
         if rows[agency]["yield"] is None:
-            warnings.append(f"No {agency} estimate from 7.3")
+            warnings.append(f"No {agency} estimate from 6.4")
         elif rows[agency]["prev"] is None:
             warnings.append(f"No previous-year ({prev_year}) {agency} estimate — type its ICS yield (with SE%) "
-                            "in 7.2 for that sample")
+                            "in 6.3 for that sample")
     finish(rows)
     if not cy:
-        warnings.append("No CES yield in 7.2 Information Accompanying (this year or the 5 years before) — CES "
+        warnings.append("No CES yield in 6.3 Information Accompanying (this year or the 5 years before) — CES "
                         "columns are empty")
     saved = store.crop_rows(cur, season, crop_cd)
     remarks = {}
@@ -244,6 +248,7 @@ def save(res: ConfidentialResult, v: dict[str, str]) -> Path:
     res.workbook = excel.write_sheets(
         paths.crop_workbook_file(res.state, res.year, res.season_name, res.crop_cd, res.crop_nm),
         {SHEET: [("form", layout(res, v))]}, order=SHEET_ORDER, drop=[OLD_SHEET])
+    done.mark_confidential(res.state, res.year, res.season, res.season_name, res.crop_cd, res.workbook, SHEET)  # F47
     return res.workbook
 
 

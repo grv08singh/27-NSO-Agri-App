@@ -1,11 +1,11 @@
-"""CSV files of Module 7 (artifacts/a07_Estimates/<State>/<Year>/<Season Name>/).
+"""CSV files of Module 6 (artifacts/a06_2_Estimates/<State>/<Year>/<Season Name>/).
 
-All_Est_Values.csv   one row per 7.1 estimate, unique on ALL_EST_KEY                         (7.1 -> 7.3)
-CropWise_District_Area.csv  area of each CROPCODE + DISTRICT typed on the 7.1 area sheet, reused     (7.1)
+All_Est_Values.csv   one row per 6.2 estimate, unique on ALL_EST_KEY                         (6.2 -> 6.4)
+CropWise_District_Area.csv  area of each CROPCODE + DISTRICT typed on the 6.2 area sheet, reused     (6.2)
 All_Crops.csv        one row per crop estimate: SEASON_CODE + CROP_CD + SAMPLE (Central / State / Pooled), ID
-                     State_Year_Season_Sample_CropCode; 7.3 fills the estimate and T-test columns, 7.2 the
+                     State_Year_Season_Sample_CropCode; 6.4 fills the estimate and T-test columns, 6.3 the
                      Information Accompanying columns (IA_<count>, dates, prepared by) and CES_yield / CES_%SE
-                                                                                                (7.2 -> 7.4)
+                                                                                                (6.3 -> 6.5)
 """
 from __future__ import annotations
 
@@ -28,11 +28,11 @@ SAMPLE_CODES = {"Central": "1", "State": "2", "Pooled": "3"}       # SAMPLE of a
 CROPS_KEY = ["SEASON_CODE", "CROP_CD", "SAMPLE"]
 CES_YIELD, CES_PCT_SE = "CES_yield", "CES_%SE"
 ESTIMATE_COLUMNS = ["STATE_CODE", "YEAR", "SEASON_CODE", "CROP_CD", "CROP_NM", "YIELD", "PCT_SE", "VARIANCE", "AREA",
-                    "PLANNED", "ANALYSED"]                        # the columns asked for in the brief (7.3)
+                    "PLANNED", "ANALYSED"]                        # the columns asked for in the brief (6.4)
 CROPS_COLUMNS = (["ID", "STATE_CODE", "STATE", "YEAR", "SEASON_CODE", "SEASON", "SAMPLE_CODE", "SAMPLE", "CROP_CD",
                   "CROP_NM", "YIELD", "PCT_SE", "VARIANCE", "SE", "AREA", "PLANNED", "ANALYSED", "FOLD",
                   "T_PREV", "SIG_PREV", "T_CES", "SIG_CES", "T_CS", "SIG_CS", CES_YIELD, CES_PCT_SE,
-                  "PREPARED_BY", "DUE_DATE", "SUBMISSION_DATE"])  # + IA_<count> columns of 7.2, SOURCE, UPDATED_ON
+                  "PREPARED_BY", "DUE_DATE", "SUBMISSION_DATE"])  # + IA_<count> columns of 6.3, SOURCE, UPDATED_ON
 
 
 def now() -> str:
@@ -176,7 +176,7 @@ def ces_of(df: pd.DataFrame, season: str, crop_cd: str, sample: str = "") -> tup
 def latest_ces(state: str, year: str, season: str, season_name: str, crop_cd: str, sample: str = "Pooled",
                back: int = 5) -> tuple[str, str, str]:
     """(CES_yield, CES_%SE, reference year): this year's when entered, else the latest of the `back` years before
-    (the DETAILS ON YIELD RATE table of 7.2)."""
+    (the DETAILS ON YIELD RATE table of 6.3)."""
     for i in range(back + 1):
         y = shift_label(year, -i)
         ces = ces_of(all_crops(state, y, season_name), season, crop_cd, sample)
@@ -187,7 +187,7 @@ def latest_ces(state: str, year: str, season: str, season_name: str, crop_cd: st
 
 def update_crop_rows(state: str, year: str, season_name: str, rows: list[dict]) -> Path:
     """Write the given columns of estimate rows (key SEASON_CODE + CROP_CD + SAMPLE) into All_Crops.csv: an
-    existing row keeps its other columns (7.2, 7.3 each fill their own); a new row is added."""
+    existing row keeps its other columns (6.3, 6.4 each fill their own); a new row is added."""
     path = paths.all_crops_file(state, year, season_name)
     df = repo.load_cached(path)
     df = df.reindex(columns=list(dict.fromkeys(CROPS_COLUMNS + list(df.columns))), fill_value="").copy()

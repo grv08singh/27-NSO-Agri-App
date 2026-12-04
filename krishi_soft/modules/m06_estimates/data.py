@@ -1,8 +1,8 @@
-"""Experiments of a Module 7 selection: Master List rows (planned) + Sch20RC7 (Access table `estimate`).
+"""Experiments of a Module 6 selection: Master List rows (planned) + Sch20RC7 (Access table `estimate`).
 
 Receipt status (STAGIN / REJ) comes from the imported Sch20RC7 so missed, lost and rejected schedules are
 counted; the values used for the estimate (QTYP, STYPE, IRR ... ) come only from the validated Sch20RC7
-(artifacts/a06_validation/.../validated). README §6 Module 7, decision E3.
+(artifacts/a06_1_Validation/.../validated). README §6 Module 6, decision E3.
 """
 from __future__ import annotations
 
@@ -89,12 +89,12 @@ def counts(exp: pd.DataFrame) -> dict[str, int]:
 
 
 class NotValidated(ValueError):
-    """Some received schedules of the selection are not validated yet (no estimate before Module 6)."""
+    """Some received schedules of the selection are not validated yet (no estimate before Module 6.1)."""
 
 
 def require_validated(exp: pd.DataFrame, what: str) -> None:
-    """An estimate is made only when every received schedule of the selection is validated (Module 6): raises
-    NotValidated naming the schedules still to validate (README §6 Module 7, decision E21)."""
+    """An estimate is made only when every received schedule of the selection is validated (Module 6.1): raises
+    NotValidated naming the schedules still to validate (README §6 Module 6, decision E21)."""
     todo = exp[(exp["RECEIVED"] == "Yes") & (exp["VALIDATED"] != "Yes")]
     if todo.empty:
         return
@@ -102,5 +102,5 @@ def require_validated(exp: pd.DataFrame, what: str) -> None:
     detail = ", ".join(f"{n} of crop code {c} (sample {s})" for (s, c), n in by.items())
     raise NotValidated("Validate all schedules of the selected crop before preparing the estimate."
                      f"\n\n{len(todo)} received schedule(s) of {what} are not validated: {detail}.\n\n"
-                     "Run Module 6 (Validate Schedules) for this season, sample(s) and crop; correct the "
+                     "Run Module 6.1 (Validate Schedules) for this season, sample(s) and crop; correct the "
                      "schedules that fail (Module 5) or ignore their errors, then come back.")

@@ -1,7 +1,7 @@
-"""A small Excel formula evaluator for the formulas of the NSO report workbooks (Module 8, README §8 F35).
+"""A small Excel formula evaluator for the formulas of the NSO report workbooks (Module 7, README §8 F35).
 
 The status-report tables and annexures are produced in Excel by chains of workbooks whose cells are COUNTIFS /
-SUMIFS / AVERAGEIFS / IF / ROUND ... formulas over the RC7 data. Module 8 keeps those formulas (copied from the
+SUMIFS / AVERAGEIFS / IF / ROUND ... formulas over the RC7 data. Module 7 keeps those formulas (copied from the
 reference workbooks by tools/make_status_report_model.py) and evaluates them here against the app's own data, so the
 numbers come out of the same process as in Excel.
 

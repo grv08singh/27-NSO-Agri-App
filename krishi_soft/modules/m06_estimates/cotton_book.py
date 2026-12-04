@@ -18,9 +18,9 @@ from openpyxl.utils import get_column_letter
 from krishi_soft.core import paths
 from krishi_soft.core.codes import clean
 from krishi_soft.core.sheet_form import form_from_sheet, theme_colours
-from krishi_soft.modules.m07_estimates import cotton as ct
-from krishi_soft.modules.m07_estimates import info
-from krishi_soft.modules.m07_estimates.ttest import xround
+from krishi_soft.modules.m06_estimates import cotton as ct
+from krishi_soft.modules.m06_estimates import info
+from krishi_soft.modules.m06_estimates.ttest import xround
 
 BD_A, BD_B, PREV, CALC, IA, TTEST, CONF = ("BD-Cotton_A", "BD-Cotton_B", "Prev_year_details", "Calculations",
                                            "Information Accompanying", "T-test", "Confidential")

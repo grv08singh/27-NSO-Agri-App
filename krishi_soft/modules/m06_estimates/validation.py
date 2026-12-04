@@ -1,4 +1,4 @@
-"""Module 6 — Validate Schedules (README §6, Module 6)."""
+"""Sub-module 6.1 — Validate Schedules, first sub-module of Crop Estimates (README §6, Module 6.1; F49)."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pandas as pd
 
-from krishi_soft.core import lookups, paths, repo
-from krishi_soft.core.codes import clean, crop_cd, strip_zeros
+from krishi_soft.core import done_log, lookups, paths, repo
+from krishi_soft.core.codes import clean, crop_cd, pad, strip_zeros
 from krishi_soft.core.repo import ALL_TABLES, RC7
-from krishi_soft.modules.m06_validation.rules import RuleContext, run_rules
+from krishi_soft.modules.m06_estimates.validation_rules import RuleContext, run_rules
 
 SCHEDULE_COLUMNS = ["STAT", "YR", "SESON", "ST", "CROPCODE", "DIST", "VILL", "EXPNO", "CROPER"]  # from Sch20RC7
 FAILED_COLUMNS = SCHEDULE_COLUMNS + ["ERROR_FIELD", "ERROR"]            # validation_failed.csv / screen
@@ -42,6 +42,7 @@ class Selection:
 
 
 ALL = Selection()
+STEP = "6.1"                       # done_log.csv of the state + year (F47)
 
 
 def options(state: str, year: str) -> dict:
@@ -182,4 +183,62 @@ def validate(state: str, year: str, sel: Selection = ALL) -> ValidationResult:
         repo.save(all_failed, failed_file)
     elif failed_file.exists():
         failed_file.unlink()
+    _mark_done(state, year, sel, rows, failed)
     return ValidationResult(len(rows), len(passed), failed, warnings, paths.validation_dir(state, year), n_ignored)
+
+
+# ---------------------------------------------------------------- crops validated, inputs unchanged (F47)
+def _crop_inputs(state: str, year: str, season: str, sample: str) -> tuple[dict, dict[str, list[str]]]:
+    """The imported tables and, per CROP_CD, the UIDs of the season + sample."""
+    tables = repo.load_all_tables(state, year)
+    rc7 = tables[RC7]
+    if rc7.empty:
+        return tables, {}
+    rc7 = rc7[(rc7["SESON"].map(strip_zeros) == strip_zeros(season)) & (rc7["ST"].map(strip_zeros) == strip_zeros(sample))]
+    by_crop: dict[str, list[str]] = {}
+    for uid, code in zip(rc7["UID"], rc7["CROPCODE"]):
+        by_crop.setdefault(crop_cd(code), []).append(uid)
+    return tables, by_crop
+
+
+def _signature(state: str, year: str, season: str, tables: dict, uids: list[str], crop: str) -> str:
+    """Everything validation reads for the crop: its schedules' rows in every imported table, its crop_info rows
+    (MAX_WEIGHT) and its ignored errors."""
+    keep = set(uids)
+    frames = [t[t["UID"].isin(keep)] if not t.empty and "UID" in t.columns else t for t in tables.values()]
+    info = repo.load_cached(paths.crop_info_file())
+    if not info.empty and {"STATE", "SEASON", "CROPCODE"} <= set(info.columns):
+        states = {pad(s, 2) for s in tables[RC7].loc[tables[RC7]["UID"].isin(keep), "STAT"]} if "STAT" in tables[RC7] else set()
+        info = info[info["STATE"].map(lambda v: pad(v, 2)).isin(states)
+                    & (info["SEASON"].map(strip_zeros) == strip_zeros(season)) & (info["CROPCODE"].map(crop_cd) == crop)]
+    ign = repo.load_cached(paths.ignored_errors_file(state, year))
+    ign = ign[ign["UID"].isin(keep)] if not ign.empty and "UID" in ign.columns else ign
+    return done_log.signature(*frames, info, ign)
+
+
+def validated_crops(state: str, year: str, season: str, sample: str) -> set[str]:
+    """CROP_CDs of the season + sample whose schedules all passed in their last validation and whose inputs have
+    not changed since (Module 6.1 hides them)."""
+    if not (state and year and season and sample):
+        return set()
+    log = paths.validation_done_file(state, year)
+    rec = done_log.recorded(log, STEP, strip_zeros(season), strip_zeros(sample))
+    if not rec:
+        return set()
+    tables, by_crop = _crop_inputs(state, year, season, sample)
+    current = {c: _signature(state, year, season, tables, by_crop[c], c) for c in rec if c in by_crop}
+    return done_log.done(log, STEP, strip_zeros(season), strip_zeros(sample), current)
+
+
+def _mark_done(state: str, year: str, sel: Selection, rows: pd.DataFrame, failed: pd.DataFrame) -> None:
+    """A crop of the selection whose schedules all passed is done; one with a failure is not."""
+    if not (sel.season and sel.sample and sel.crops):
+        return
+    checked = set(rows["CROPCODE"].map(crop_cd))
+    bad = set(failed["CROPCODE"].map(crop_cd)) if not failed.empty else set()
+    log = paths.validation_done_file(state, year)
+    tables, by_crop = _crop_inputs(state, year, sel.season, sel.sample)
+    good = {c: _signature(state, year, sel.season, tables, by_crop.get(c, []), c)
+            for c in sel.crops if c in checked and c not in bad}
+    done_log.record(log, STEP, strip_zeros(sel.season), strip_zeros(sel.sample), good)
+    done_log.forget(log, STEP, strip_zeros(sel.season), strip_zeros(sel.sample), [c for c in sel.crops if c not in good])

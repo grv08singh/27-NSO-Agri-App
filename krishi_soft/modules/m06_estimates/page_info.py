@@ -1,21 +1,21 @@
-"""7.2 Information Accompanying page: Season / Sample(s) / Crop + Submit, then the form exactly as its print
+"""6.3 Information Accompanying page: Season / Sample(s) / Crop + Submit, then the form exactly as its print
 test-data/04_estimate/IA.pdf (info.layout drawn by FormSheet); the green boxes are always editable;
 percentages, totals and the ID follow as you type, a year typed in the 5-year table fetches its ICS / CES."""
 from __future__ import annotations
 
 from tkinter import ttk
 
-from krishi_soft.core import paths
-from krishi_soft.modules.m07_estimates import info
-from krishi_soft.modules.m07_estimates.page_common import GROUP, Picker, set_ctx, warn_not_validated
-from krishi_soft.ui.components import open_folder, show_error, tile_button
+from krishi_soft.modules.m06_estimates import done, info
+from krishi_soft.modules.m06_estimates.page_common import (GROUP, Picker, open_estimates_folder, refuse_done, set_ctx,
+                                                           warn_not_validated)
+from krishi_soft.ui.components import show_error, tile_button
 from krishi_soft.ui.form_grid import FormSheet, ScrollFrame
 from krishi_soft.ui.page_base import ModulePage
 from krishi_soft.ui.scaling import px
 
 class InformationPage(ModulePage):
-    title = "Module 7.2 — Information Accompanying"
-    subtitle = ("Not for Cotton (cotton runs as a whole from 7.1).  "
+    title = "Module 6.3 — Information Accompanying"
+    subtitle = ("Not for Cotton (cotton runs as a whole from 6.2).  "
                 "The Information Accompanying form of ESTIMATE.accdb (as IA.pdf): current year calculated; the green "
                 "boxes are filled from the saved files and can always be edited.")
 
@@ -27,12 +27,13 @@ class InformationPage(ModulePage):
         self._saved_ok = False
         top = ttk.Frame(self)
         top.pack(fill="x")
-        self.picker = Picker(top, GROUP, with_samples=True, on_change=self._clear)
+        self.picker = Picker(top, GROUP, with_samples=True, on_change=self._clear,
+                             done_fn=lambda s, n, sa, crops: done.ia_done(self.state, self.year, s, n, sa, crops))
         self.picker.pack(side="left", fill="y")
         acts = ttk.Frame(top)
         acts.pack(side="left", fill="y", padx=(14, 0))
         tile_button(acts, "Submit", self._submit, small=True).pack(anchor="w", fill="x")
-        self.open_btn = ttk.Button(acts, text="Open estimates folder", state="disabled", command=self._open_folder)
+        self.open_btn = ttk.Button(acts, text="Open estimates folder", command=self._open_folder)   # always (F47)
         self.open_btn.pack(anchor="w", pady=(6, 0), fill="x")
         self.status = ttk.Label(self, style="Sub.TLabel", justify="left", wraplength=px(1100))
         self.status.pack(anchor="w", fill="x", pady=(8, 0))             # below the selection panel
@@ -66,13 +67,15 @@ class InformationPage(ModulePage):
         self.status.configure(text="Select a season, sample(s) and crop, then Submit.", style="Sub.TLabel")
 
     def _open_folder(self) -> None:
-        open_folder(paths.estimates_dir(self.state, self.year, self.picker.season()[1]))
+        open_estimates_folder(self.state, self.year, self.picker.season()[1])
 
     # ---------------------------------------------------------------- Submit
     def _submit(self) -> None:
         (season, season_name), crop_cd, samples = self.picker.season(), self.picker.crop_cd(), self.picker.samples()
         if not season or not samples or not crop_cd:
             show_error("Information Accompanying", ValueError("Select a season, at least one sample and a crop"))
+            return
+        if refuse_done(self.picker, self.status, "The IA sheet is"):
             return
         state, year = self.state, self.year
 
@@ -140,9 +143,10 @@ class InformationPage(ModulePage):
                                                                 f"CES in the All_Crops.csv of their years).")
             self._baseline, self._saved_ok = values, True
             self._next_state()
+            self.picker.update_done()                    # the crop is done now (locked; F47)
         self.app.run_task("Saving…", lambda _p: info.save(ia, values), done)
 
     def _to_ttest(self) -> None:
         set_ctx(self.app, season=self.ia.season, season_name=self.ia.season_name, crop_cd=self.ia.crop_cd,
                 samples=list(self.ia.samples))
-        self.app.workspace.show_module("7.3")
+        self.app.workspace.show_module("6.4")

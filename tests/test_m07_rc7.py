@@ -1,12 +1,12 @@
-"""Sub-module 8.1 — RC7 Preparation: the cleaning port and NEXP / NEXNR / CONFAC."""
+"""Sub-module 7.1 — RC7 Preparation: the cleaning port and NEXP / NEXNR / CONFAC."""
 import pandas as pd
 import pytest
 
 from krishi_soft.core import lookups, paths, repo
 from krishi_soft.core.uid import cropcode_from_exptid, ml_uid, schedule_uid
-from krishi_soft.modules.m07_estimates import store
-from krishi_soft.modules.m08_status_report import rc7 as m8
-from krishi_soft.modules.m08_status_report.rc7_cleaning import clean_rc7
+from krishi_soft.modules.m06_estimates import store
+from krishi_soft.modules.m07_status_report import rc7 as m8
+from krishi_soft.modules.m07_status_report.rc7_cleaning import clean_rc7
 
 from conftest import ml_row, rc7_row
 
@@ -106,7 +106,7 @@ def test_generate_errors_and_other_season(data):
     res = m8.generate(ST, YR, "4")                        # no estimates for RABI: CONFAC blank, one warning
     assert res.saved.parent.name == "RABI" and res.saved.name == "RC7.csv" and list(res.tables) == ["Central"]
     assert res.tables["Central"]["CONFAC"].tolist() == [""]
-    assert res.warnings == ["No estimates saved for RABI (Module 7.1) — CONFAC is blank."]
+    assert res.warnings == ["No estimates saved for RABI (Module 6.2) — CONFAC is blank."]
     with pytest.raises(m8.RC7Error):
         m8.generate(ST, YR, "9")
 

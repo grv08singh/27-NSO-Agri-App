@@ -1,4 +1,4 @@
-"""What the user picks on the Module 7 pages: season, sample(s), crop code(s) — and the rules on them."""
+"""What the user picks on the Module 6 pages: season, sample(s), crop code(s) — and the rules on them."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -33,7 +33,7 @@ class Selection:
         return ",".join(self.crops)
 
     @property
-    def crop_label(self) -> str:                     # file name of the 7.1 workbook: "0311", "0311+0312"
+    def crop_label(self) -> str:                     # file name of the 6.2 workbook: "0311", "0311+0312"
         return "+".join(self.crops)
 
     @property
@@ -95,7 +95,7 @@ def crops(state: str, year: str, season: str) -> pd.DataFrame:
 
 
 def crop_groups(state: str, year: str, season: str) -> list[tuple[str, str, list[str]]]:
-    """(CROP_CD, CROP_NM, [4-digit codes]) of one season — the crops of 7.2 - 7.4."""
+    """(CROP_CD, CROP_NM, [4-digit codes]) of one season — the crops of 6.3 - 6.5."""
     c = crops(state, year, season)
     out = []
     for cd, g in c.groupby("CROP_CD", sort=True):
@@ -115,12 +115,12 @@ def state_code(state: str, year: str) -> str:
 
 
 def is_cotton(*names) -> bool:
-    """A crop of the cotton estimate (CROP_NM / CROPNAME with COTTON): Module 7 runs for it as a whole from 7.1."""
+    """A crop of the cotton estimate (CROP_NM / CROPNAME with COTTON): Module 6 runs for it as a whole from 6.2."""
     return any("COTTON" in clean(n).upper() for n in names)
 
 
 def cotton_ticks(before: set, ticked: set, cotton: set, codes) -> tuple[set, list | None]:
-    """7.1 crop tick boxes -> (codes to tick, codes to show; None = all).
+    """6.2 crop tick boxes -> (codes to tick, codes to show; None = all).
     Cotton: ticking a cotton code ticks every cotton code and hides the other crops; unticking a cotton code unticks
     all cotton and shows every crop again. Other crops: ticking a code shows only the codes of its 2-digit crop
     (CROP_CD), not ticked — the user ticks the ones wanted; nothing ticked shows all (README §8 F32)."""
@@ -136,7 +136,7 @@ def cotton_ticks(before: set, ticked: set, cotton: set, codes) -> tuple[set, lis
 
 # ---------------------------------------------------------------- rules
 def check(sel: Selection, crop_table: pd.DataFrame, state: str, year: str) -> list[str]:
-    """Problems that stop 7.1 (empty list = ok)."""
+    """Problems that stop 6.2 (empty list = ok)."""
     errs = []
     if not sel.season:
         errs.append("Select a season.")

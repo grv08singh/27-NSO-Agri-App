@@ -1,4 +1,4 @@
-"""7.1 Prepare Estimate — service (no tkinter). README §6, Module 7.1.
+"""6.2 Prepare Estimate — service (no tkinter). README §6, Module 6.2.
 
 Same information flow as ESTIMATE.accdb:
   prepare()    Submit: Basic Data (BD) of the selection and the AREA SHEET (one row per district with harvested
@@ -19,9 +19,9 @@ import pandas as pd
 
 from krishi_soft.core import lookups, paths
 from krishi_soft.core.codes import clean
-from krishi_soft.modules.m07_estimates import calc, data, excel, store
-from krishi_soft.modules.m07_estimates.info import SHEET_ORDER
-from krishi_soft.modules.m07_estimates.selection import (SAMPLE_NAMES, Selection, check, crops as season_crops,
+from krishi_soft.modules.m06_estimates import calc, data, done, excel, store
+from krishi_soft.modules.m06_estimates.info import SHEET_ORDER
+from krishi_soft.modules.m06_estimates.selection import (SAMPLE_NAMES, Selection, check, crops as season_crops,
                                                           state_code)
 
 BD, AREA, INTER, VARIANCE, SE, COMPILED = ("Basic Data (BD)", "Area Sheet", "Intermediate Table", "Variance",
@@ -31,7 +31,7 @@ REPORTS = [INTER, VARIANCE, SE, COMPILED]
 RATIO_LABELS = {"DRIAGE_RATIO": "Driage ratio", "RECOVERY_RATIO": "Recovery ratio",
                 "CONVERSION_FACTOR": "Conversion factor"}
 AREA_EDITABLE = ["AREA", "MERGE_CODE", "MERGE_NAME"]       # ratios: read-only, from the crop's ratios (0 for code 1)
-WORKBOOK_ORDER = [COMPILED, INTER, SE, VARIANCE, AREA, BD]                  # 7.1 sheet order of a run in the crop workbook
+WORKBOOK_ORDER = [COMPILED, INTER, SE, VARIANCE, AREA, BD]                  # 6.2 sheet order of a run in the crop workbook
 SHEET_SHORT = {COMPILED: "Compiled", INTER: "Intermediate", SE: "%SE", VARIANCE: "Variance", AREA: "Area", BD: "BD"}
 AREA_SHOWN = [c for c in calc.SHEET_COLUMNS if c not in calc.SHEET_RATIOS]   # ratios: one value, shown above
 AREA_NOTE = "PLEASE CHECK AREA FOR LATEST AREA UPDATION"
@@ -111,7 +111,7 @@ def sample_name(sel: Selection) -> str:
 
 
 def sample_code(sel: Selection) -> str:
-    """Sample in the Estimate ID: 1 Central, 2 State, 3 both (as 7.2)."""
+    """Sample in the Estimate ID: 1 Central, 2 State, 3 both (as 6.3)."""
     return sel.samples[0] if len(sel.samples) == 1 else "3"
 
 
@@ -121,7 +121,7 @@ def sheet_crop(sel: Selection) -> str:
 
 
 def estimate_id(prep: Prepared, year: str) -> str:
-    """Estimate ID as in 7.2 Information Accompanying: State_Year_Season_Sample_CropCode(2-digit)."""
+    """Estimate ID as in 6.3 Information Accompanying: State_Year_Season_Sample_CropCode(2-digit)."""
     return store.make_id(prep.state_code, year, prep.sel.season, sample_code(prep.sel), prep.sel.crop_cd)
 
 
@@ -143,7 +143,7 @@ def sheet_name(page: str, sel: Selection) -> str:
 
 
 def sheet_order(names: list[str]) -> list[str]:
-    """All sheets of the crop workbook: Confidential, IA, T-test Pooled / Central / State first, then the 7.1
+    """All sheets of the crop workbook: Confidential, IA, T-test Pooled / Central / State first, then the 6.2
     runs (C, S, Comb; crop code), each Compiled Data → Intermediate Table → % S.E. → Variance → Area Sheet → BD."""
     rank = {"C": 0, "S": 1, "Comb": 2}
     first = [n for n in SHEET_ORDER if n in names]
@@ -204,7 +204,7 @@ def prepare(state: str, year: str, sel: Selection) -> Prepared:
     warnings = []
     cnt = data.counts(exp)
     if cnt["ANALYSED"] == 0:
-        warnings.append("No validated harvested experiment in this selection — run Module 6 first")
+        warnings.append("No validated harvested experiment in this selection — run Module 6.1 first")
 
     # ratios from crop_info (first selected crop code that has a value)
     info = lookups.load_crop_info()
@@ -279,6 +279,7 @@ def calculate(state: str, year: str, prep: Prepared, area_sheet: pd.DataFrame, r
     names = [n for n in dict.fromkeys(excel.sheet_names(path) + list(sheets)) if n not in old]
     wb = excel.write_sheets(path, sheets, order=sheet_order(names), drop=old)
     store.save_estimate_row(state, year, sel.season_name, row)
+    done.mark_prepared(state, year, sel, wb, list(sheets))        # locked on the page until its inputs change (F47)
     prep.warnings[:] = list(dict.fromkeys(prep.warnings + res.warnings))
     return Outcome(prep, res, pages, wb, row)
 

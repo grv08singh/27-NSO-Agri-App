@@ -1,7 +1,7 @@
-"""Sub-module 8.1 — RC7 Preparation (README Module 8.1, §8 F34).
+"""Sub-module 7.1 — RC7 Preparation (README Module 7.1, §8 F34).
 
 Inputs: the Master List (ML_<Year>.csv), the imported Sch20RC7.csv (Module 2) and the season's All_Est_Values.csv
-(Module 7.1). For the selected season and each sample (ST) in Sch20RC7:
+(Module 6.2). For the selected season and each sample (ST) in Sch20RC7:
   1. NEXP   = Master List rows of the season, sample and crop (CROP_CD = CROP);
   2. rcvd   = Sch20RC7 rows of the season, sample and crop;
   3. NEXNR  = NEXP - rcvd;
@@ -9,8 +9,8 @@ Inputs: the Master List (ML_<Year>.csv), the imported Sch20RC7.csv (Module 2) an
               estimate in All_Est_Values.csv;
 then the cleaning steps of 01_RC_Cleaning_Script.py (cleaning.clean_rc7). The crop is the cleaned CROP: the
 script's merge (55 -> 12, 57 -> 56, 52 -> 14) is applied before counting, so the merged crop gets one NEXP.
-Saved: artifacts/a08_Generated_RC7/<State>/<Year>/<Season Name>/RC7.csv — Central rows, then State rows; the
-input of 8.2 Tables and 8.3 Annexures. EXPTID and SRL are neither saved nor shown.
+Saved: artifacts/a07_Status_Report/<State>/<Year>/<Season Name>/RC7.csv — Central rows, then State rows; the
+input of 7.2 Tables and 7.3 Annexures. EXPTID and SRL are neither saved nor shown.
 load_saved() reads that file back (the page shows it on arrival instead of generating again).
 """
 from __future__ import annotations
@@ -23,7 +23,7 @@ import pandas as pd
 from krishi_soft.core import paths, repo
 from krishi_soft.core.codes import clean, crop4, crop_cd, pad, strip_zeros
 from krishi_soft.modules.m03_control_register.service import seasons  # noqa: F401  (Season panel list, as M3)
-from krishi_soft.modules.m08_status_report.rc7_cleaning import CROP_MERGE, clean_rc7
+from krishi_soft.modules.m07_status_report.rc7_cleaning import CROP_MERGE, clean_rc7
 
 SAMPLE_NAMES = {"1": "Central", "2": "State"}
 APP_COLUMNS = ["CROPCODE", "UID", "TIMESTAMP"]          # added by Module 2; not part of the RC7 layout
@@ -172,7 +172,7 @@ def generate(state: str, year: str, season: str) -> RC7Result:
     est_rows = repo.load_cached(paths.all_est_values_file(state, year, season_name))   # all columns (GINNING_RATIO)
     estimates = _estimates(est_rows, season)
     if not estimates:
-        warnings.append(f"No estimates saved for {season_name} (Module 7.1) — CONFAC is blank.")
+        warnings.append(f"No estimates saved for {season_name} (Module 6.2) — CONFAC is blank.")
 
     # steps 1 - 3: counts per sample + crop (merged crop codes)
     rc7["_ST"] = rc7["ST"].map(strip_zeros)

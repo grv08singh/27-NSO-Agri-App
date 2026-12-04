@@ -1,4 +1,4 @@
-"""Module 7 — Crop Estimates. Expected numbers come from test-data/04_estimate (ESTIMATE.accdb results and the
+"""Module 6 — Crop Estimates. Expected numbers come from test-data/04_estimate (ESTIMATE.accdb results and the
 T-test / Confidential workbooks), so these tests pin the port to the original calculations."""
 import pandas as pd
 import pytest
@@ -6,7 +6,7 @@ from openpyxl import load_workbook
 
 from krishi_soft.core import lookups, paths, repo
 from krishi_soft.core.uid import ml_uid
-from krishi_soft.modules.m07_estimates import (calc, confidential, excel, info, prepare, selection, store,
+from krishi_soft.modules.m06_estimates import (calc, confidential, done, excel, info, prepare, selection, store,
                                               ttest)
 
 from conftest import ml_row, rc7_row
@@ -26,7 +26,7 @@ def _sheet(rows, cf="0.4", dr="1", rr="1"):
                          for d, a, m in rows])
 
 
-# ---------------------------------------------------------------- 7.1 calculation = ESTIMATE.accdb
+# ---------------------------------------------------------------- 6.2 calculation = ESTIMATE.accdb
 def test_estimate_matches_access_one_district():
     # Puducherry 2025-26, season 5, PADDY_III, Central: Access yield 2423, variance 53161, %SE 9.5
     h = _harvest([("02", "01", 11300), ("02", "01", 11800), ("02", "02", 9900), ("02", "02", 11800),
@@ -38,7 +38,7 @@ def test_estimate_matches_access_one_district():
 
 
 def test_estimate_matches_access_two_districts():
-    # Puducherry 2025-26, season 1, PADDY_I (0100), Central: Access yield 2691, variance 39189, %SE 7.4
+    # Puducherry 2025-26, season 1, PADDY_I (0100), Central: Access yield 2691, variance 39189, %SE 6.5
     h = _harvest([("02", "01", 11600), ("02", "01", 8700), ("02", "02", 12800), ("02", "02", 12900),
                   ("02", "03", 16250), ("02", "03", 8200), ("04", "01", 8600), ("04", "01", 8690),
                   ("04", "02", 7950), ("04", "02", 3620)])
@@ -89,7 +89,7 @@ def test_village_rule_and_area_sheet_checks():
     assert "not another district" in calc.check_sheet(_sheet([("01", "10", "09")]))[0]
 
 
-# ---------------------------------------------------------------- 7.3 formulas = T-test workbooks
+# ---------------------------------------------------------------- 6.4 formulas = T-test workbooks
 def test_ttest_double_fold_and_pooled_match_workbook():
     rows = lambda y1, v1, y2, v2: pd.DataFrame([
         {"CROPCODES": "1511", "YIELD": y1, "VARIANCE": v1, "AREA": "139", "PLANNED": "32", "ANALYSED": "30"},
@@ -109,7 +109,7 @@ def test_ttest_double_fold_and_pooled_match_workbook():
     single, fold, _ = ttest.choose_parts(rows("3545", "19736", "0", "0").head(1).assign(CROPCODES="9100"), ["9100"])
     e = ttest.combine(single, "State", fold)                          # single-fold 2 State.xlsx
     assert (fold, e.yield_, e.variance, e.se, e.pct_se) == ("single", 3545, 19736, 140.48, 3.96)
-    assert ttest.choose_parts(rows("1", "1", "1", "1").head(1), ["1511", "1512"])[2].startswith("no 7.1 estimate")
+    assert ttest.choose_parts(rows("1", "1", "1", "1").head(1), ["1511", "1512"])[2].startswith("no 6.2 estimate")
 
 
 def _sheet_texts(form):
@@ -164,7 +164,7 @@ def test_ttest_sheets_match_workbooks(tmp_path):
     assert ws.page_setup.fitToHeight == 1
 
 
-# ---------------------------------------------------------------- whole flow 7.1 -> 7.4 on files
+# ---------------------------------------------------------------- whole flow 6.2 -> 6.5 on files
 @pytest.fixture
 def jowar(sandbox):
     """Jowar UI (0311) and IR (0312), Central and State, two districts; every planned schedule validated."""
@@ -185,7 +185,7 @@ def jowar(sandbox):
     rc7["UID"] = ml["UID"].values
     rc7.loc[0, "STAGIN"] = "2"                                            # one missed schedule
     repo.save(rc7, repo.schedule_table_file(ST, YR, "Sch20RC7"))
-    repo.save(rc7, repo.schedule_table_file(ST, YR, "Sch20RC7", stage="validated"))    # Module 6: all passed
+    repo.save(rc7, repo.schedule_table_file(ST, YR, "Sch20RC7", stage="validated"))    # Module 6.1: all passed
     return sandbox
 
 
@@ -195,6 +195,25 @@ def _run_71(sample, crops, area="100"):
     sheet = prep.area_sheet.assign(AREA=area)
     ratios = {"DRIAGE_RATIO": "1", "RECOVERY_RATIO": "1", "CONVERSION_FACTOR": "0.4"}
     return prep, prepare.calculate(ST, YR, prep, sheet, ratios, "tester")
+
+
+def test_prepared_crop_locked_until_validated_data_change(jowar):
+    """F47: 6.2 locks a crop code estimated for these samples until its validated rows change."""
+    assert done.prepared_codes(ST, YR, "1", "KHARIF", ["1"], ["0311", "0312"]) == set()
+    _run_71("1", ["0311"])
+    assert done.prepared_codes(ST, YR, "1", "KHARIF", ["1"], ["0311", "0312"]) == {"0311"}
+    assert done.prepared_codes(ST, YR, "1", "KHARIF", ["2"], ["0311"]) == set()          # other sample
+    assert done.prepared_codes(ST, YR, "1", "KHARIF", ["1", "2"], ["0311"]) == set()
+    vfile = repo.schedule_table_file(ST, YR, "Sch20RC7", stage="validated")
+    val = repo.load_cached(vfile)
+    val.loc[1, "QTYP"] = "4321"                                                          # a validated value changes
+    repo.save(val, vfile)
+    assert done.prepared_codes(ST, YR, "1", "KHARIF", ["1"], ["0311"]) == set()
+    _run_71("1", ["0311"])
+    assert done.prepared_codes(ST, YR, "1", "KHARIF", ["1"], ["0311"]) == {"0311"}
+    book = paths.crop_workbook_file(ST, YR, "KHARIF", "03", "JOWAR")
+    book.unlink()                                                                         # output removed
+    assert done.prepared_codes(ST, YR, "1", "KHARIF", ["1"], ["0311"]) == set()
 
 
 def test_estimate_needs_every_schedule_validated(jowar):
@@ -235,7 +254,7 @@ def test_prepare_estimate_flow(jowar):
         vals = [c.value for row in ws.iter_rows() for c in row if c.value]
         assert "sample: Central" in vals or ("sample" in vals and "Central" in vals), ws.title
     compiled = [c.value for row in wb["Compiled (C_0311)"].iter_rows() for c in row if c.value]
-    assert "33_2025-26_1_1_03" in compiled                                       # Estimate ID as 7.2
+    assert "33_2025-26_1_1_03" in compiled                                       # Estimate ID as 6.3
     _run_71("1", ["0311"], area="120")                                          # area kept per CROPCODE + DISTRICT
     _run_71("1", ["0312"])
     _run_71("2", ["0311", "0312"])
@@ -283,7 +302,7 @@ def test_information_ttest_confidential_flow(jowar):
         for crop in ("0311", "0312"):
             _run_71(sample, [crop])
     prev_year = "2024-25"
-    # earlier years: a 7.3 estimate and CES in their All_Crops.csv
+    # earlier years: a 6.4 estimate and CES in their All_Crops.csv
     store.update_crop_rows(ST, "2023-24", "KHARIF", [
         {"SEASON_CODE": "1", "CROP_CD": "03", "SAMPLE": "Pooled", "YIELD": "1000", "PCT_SE": "5.2",
          store.CES_YIELD: "987", store.CES_PCT_SE: "2.93"}])
@@ -336,7 +355,7 @@ def test_information_ttest_confidential_flow(jowar):
     assert res.inputs["CES yield"] == "1521" and res.inputs["CES reference year"] == prev_year
     cur = store.all_crops(ST, YR, "KHARIF")
     assert list(cur["SAMPLE"]) == ["Central", "State", "Pooled"]                     # one row per estimate
-    assert store.crop_row(cur, "1", "03", "Pooled")["IA_ANALYSED"] == "31"           # 7.2 columns kept
+    assert store.crop_row(cur, "1", "03", "Pooled")["IA_ANALYSED"] == "31"           # 6.3 columns kept
     assert list(cur["ID"]) == ["33_2025-26_1_1_03", "33_2025-26_1_2_03", "33_2025-26_1_3_03"]
 
     assert confidential.ready(ST, YR, "1", "KHARIF", "03")
@@ -359,6 +378,19 @@ def test_information_ttest_confidential_flow(jowar):
     assert ws.column_dimensions["A"].width == 9.11 and ws.row_dimensions[7].height == 3.6
     vals = [c.value for row in ws.iter_rows() for c in row if c.value is not None]
     assert "late rains" in vals and "एकीकृत" in vals
+
+    # F47: each step's crop is locked until its own inputs change
+    assert done.ia_done(ST, YR, "1", "KHARIF", ["1", "2"], ["03"]) == {"03"}
+    assert done.ia_done(ST, YR, "1", "KHARIF", ["1"], ["03"]) == set()           # IA saved for Central + State only
+    assert done.ttest_done(ST, YR, "1", "KHARIF", ["03"]) == {"03"}
+    assert done.confidential_done(ST, YR, "1", "KHARIF", ["03"]) == {"03"}
+    _run_71("1", ["0311"], area="250")                                           # the 6.2 output of crop 03 changes
+    assert done.ia_done(ST, YR, "1", "KHARIF", ["1", "2"], ["03"]) == set()
+    assert done.ttest_done(ST, YR, "1", "KHARIF", ["03"]) == set()
+    assert done.confidential_done(ST, YR, "1", "KHARIF", ["03"]) == {"03"}       # 6.4 output not changed yet
+    ttest.run(ST, YR, "1", "KHARIF", "03")                                       # new T-test values
+    assert done.ttest_done(ST, YR, "1", "KHARIF", ["03"]) == {"03"}
+    assert done.confidential_done(ST, YR, "1", "KHARIF", ["03"]) == set()
 
 
 def test_confidential_matches_workbook():
@@ -400,7 +432,7 @@ def _excel_installed() -> bool:
 
 @pytest.mark.skipif(not _excel_installed(), reason="Microsoft Excel is not installed")
 def test_estimate_pdf_has_every_sheet_in_order(tmp_path):
-    """Save Estimate PDF (7.4): all sheets of the workbook, first to last, in one PDF (Excel through PowerShell)."""
+    """Save Estimate PDF (6.5): all sheets of the workbook, first to last, in one PDF (Excel through PowerShell)."""
     import re
     from krishi_soft.core import office
     book = excel.write_sheets(tmp_path / "03_KHARIF_JOWAR.xlsx", {

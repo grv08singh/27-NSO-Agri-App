@@ -1,6 +1,6 @@
 """Field-sync rules between the blocks and Sch20RC7 (README §4.6), ported from c04_datavalidation.py.
 
-Used by Module 5 (after an edit) and Module 6 (rc7_out_of_sync check).
+Used by Module 5 (after an edit) and Module 6.1 (rc7_out_of_sync check).
 """
 from __future__ import annotations
 

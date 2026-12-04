@@ -1,4 +1,4 @@
-"""The big row-by-row helper sheets of the report workbooks, computed natively (README Module 8.2, §8 F35).
+"""The big row-by-row helper sheets of the report workbooks, computed natively (README Module 7.2, §8 F35).
 
 In Excel each of these sheets is thousands of copies of one formula per column; evaluating them cell by cell would
 take minutes, so they are computed here with numpy, column by column, following the reference formula of the

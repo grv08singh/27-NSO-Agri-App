@@ -1,4 +1,4 @@
-"""7.2 Information Accompanying — service (no tkinter). README §6, Module 7.2.
+"""6.3 Information Accompanying — service (no tkinter). README §6, Module 6.3.
 
 Port of the Access form `injformation accompaying`, laid out box by box as its print test-data/04_estimate/IA.pdf
 (`layout()` -> core.cells.Form: the screen draws it with ui.form_grid.FormSheet, the Excel sheet is written from
@@ -19,11 +19,11 @@ from krishi_soft.core import paths
 from krishi_soft.core.cells import Cell, Form, Placed
 from krishi_soft.core.codes import clean
 from krishi_soft.core.years import shift_label
-from krishi_soft.modules.m07_estimates import data, excel, store
-from krishi_soft.modules.m07_estimates.selection import SAMPLE_NAMES, crop_groups, state_code
+from krishi_soft.modules.m06_estimates import data, done, excel, store
+from krishi_soft.modules.m06_estimates.selection import SAMPLE_NAMES, crop_groups, state_code
 
 IA_SHEET = "IA"
-# first sheets of <Crop_cd>_<Season_Nm>_<Crop_Nm>.xlsx; the 7.1 sheets follow (prepare.sheet_order)
+# first sheets of <Crop_cd>_<Season_Nm>_<Crop_Nm>.xlsx; the 6.2 sheets follow (prepare.sheet_order)
 SHEET_ORDER = ["Confidential", "IA", "T-test Pooled", "T-test Central", "T-test State"]
 OLD_IA_SHEET = "Information Accompanying"          # name before 2026-11-29, dropped when IA is written
 ESTIMATE_SAMPLES = ["Central", "State", "Pooled"]
@@ -214,7 +214,7 @@ def five_row(state: str, year: str, season: str, season_name: str, crop_cd: str,
 
 
 def _prepared_by(state: str, year: str, season: str, season_name: str, crop_cd: str, samples) -> str:
-    """Prepared by of the 7.1 estimates of this crop and sample(s), latest first."""
+    """Prepared by of the 6.2 estimates of this crop and sample(s), latest first."""
     rows = store.load_estimate_rows(state, year, season_name)
     rows = rows[(rows["SEASON"] == season) & (rows["CROP_CD"] == crop_cd) & (rows["PREPARED_BY"].map(clean) != "")]
     own = rows[rows["SAMPLES"].isin(samples)]
@@ -454,7 +454,7 @@ def save(ia: IAData, v: dict[str, str]) -> Path:
     changed = any(prev.get(k, "") != clean(ia.previous.get(k, "")) for k in COUNT_FIELDS)
     if any(prev[k] for k in PREV_EDIT) and (changed or not ia.previous_found):
         store.update_crop_rows(ia.state, ia.previous_year, ia.season_name, [{
-            **base(ia.previous_year), **{IA_PREFIX + k: prev[k] for k in COUNT_FIELDS}, "SOURCE": "entered in 7.2"}])
+            **base(ia.previous_year), **{IA_PREFIX + k: prev[k] for k in COUNT_FIELDS}, "SOURCE": "entered in 6.3"}])
 
     # 5-year table: CES of the crop (every estimate row of that year), ICS of this estimate — when changed
     read = {r["YEAR"]: r for r in ia.five}
@@ -471,11 +471,13 @@ def save(ia: IAData, v: dict[str, str]) -> Path:
         if with_se(ics_y, ics_se) != old["ICS"]:
             var = variance_of(ics_y, ics_se)
             rows.append({**base(year), "YIELD": ics_y, "PCT_SE": ics_se, "VARIANCE": var,
-                         "SE": round(math.sqrt(var), 2) if var is not None else "", "SOURCE": "entered in 7.2"})
+                         "SE": round(math.sqrt(var), 2) if var is not None else "", "SOURCE": "entered in 6.3"})
         if rows:
             store.update_crop_rows(ia.state, year, ia.season_name, rows)
-    return excel.write_sheets(paths.crop_workbook_file(ia.state, ia.year, ia.season_name, ia.crop_cd, ia.crop_nm),
+    path = excel.write_sheets(paths.crop_workbook_file(ia.state, ia.year, ia.season_name, ia.crop_cd, ia.crop_nm),
                               {IA_SHEET: sheet_blocks(ia, v)}, order=SHEET_ORDER, drop=[OLD_IA_SHEET])
+    done.mark_ia(ia.state, ia.year, ia.season, ia.season_name, ia.samples, ia.crop_cd, path, IA_SHEET)   # F47
+    return path
 
 
 def sheet_blocks(ia: IAData, v: dict) -> list:

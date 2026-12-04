@@ -38,7 +38,7 @@ class ViewEditPage(ModulePage):
         self.vars = {}
         for i, (key, label) in enumerate(FIELD_LABELS):
             ttk.Label(form, text=label, style="Card.TLabel").grid(row=0, column=i, sticky="w", padx=(0, 12))
-            e = ttk.Entry(form, width=18)
+            e = ttk.Entry(form, width=14)
             e.grid(row=1, column=i, sticky="w", padx=(0, 12), pady=(4, 0))
             e.bind("<Return>", lambda _e: self._submit())
             self.vars[key] = e
@@ -46,11 +46,13 @@ class ViewEditPage(ModulePage):
             row=1, column=len(FIELD_LABELS), padx=6, pady=(4, 0))
         self.count_label = ttk.Label(f, style="Sub.TLabel")
         self.count_label.pack(anchor="w", pady=(10, 2))
-        self.list_table = DataFrameTable(f, height=12, on_select=self._on_select)
+        # 'View Schedule' sits in the page's fixed footer, under the scrolled area: always fully visible at the
+        # bottom, whatever the Windows scaling, the resolution or the window size (owner, 2026-12-04, F47)
+        self.view_btn = ttk.Button(self.footer(), text="View Schedule  ⟶", style="Small.Tile.TButton",
+                                   state="disabled", command=self._view)
+        self.view_btn.pack(side="left")                    # left: in view even when the page scrolls sideways
+        self.list_table = DataFrameTable(f, height=4, on_select=self._on_select)   # asks for 4 rows, fills the rest
         self.list_table.pack(fill="both", expand=True)
-        self.view_btn = ttk.Button(f, text="View Schedule  ⟶", style="Tile.TButton", state="disabled",
-                                   command=self._view)
-        self.view_btn.pack(anchor="e", pady=8)
 
     def _submit(self) -> None:
         filters = {k: e.get() for k, e in self.vars.items()}
@@ -89,6 +91,7 @@ class ViewEditPage(ModulePage):
         self.uid = self.list_table.df.at[idx, "UID"]
         self._load_schedule()
         self.search_frame.pack_forget()
+        self.view_btn.pack_forget()                        # the footer button belongs to the search list
         self.view_frame.pack(fill="both", expand=True)
 
     def _load_schedule(self) -> None:
@@ -142,6 +145,8 @@ class ViewEditPage(ModulePage):
     def _back(self) -> None:
         self.view_frame.pack_forget()
         self.search_frame.pack(fill="both", expand=True)
+        if not self.view_btn.winfo_manager():
+            self.view_btn.pack(side="left")
 
     def refresh(self) -> None:
         self._back()

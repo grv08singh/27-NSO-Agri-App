@@ -38,11 +38,11 @@ class WorkspaceFrame(ttk.Frame):
         self.state_box.pack(side="left")
         self.year_box.bind("<<ComboboxSelected>>", lambda _e: self._year_picked())
         self.state_box.bind("<<ComboboxSelected>>", lambda _e: app.ctx.set(state=self.state_box.get()))
-        tk.Frame(self, height=px(2), background="#D9C27A").pack(fill="x")
+        tk.Frame(self, height=px(2), background=P["accent"]).pack(fill="x")
 
         body = ttk.Frame(self)
         body.pack(fill="both", expand=True)
-        side = FitScroll(body, horizontal=False, style="Sidebar.TFrame", background=P["primary_dark"])
+        side = FitScroll(body, horizontal=False, style="Sidebar.TFrame", background=P["sidebar"])
         side.pack(side="left", fill="y")                     # the module list scrolls on a short screen
         nav = ttk.Frame(side.inner, style="Sidebar.TFrame", padding=(0, px(14)))
         nav.pack(fill="both", expand=True)
@@ -87,7 +87,7 @@ class WorkspaceFrame(ttk.Frame):
             self.nav_buttons[s.parent].configure(style="NavActive.TButton" if active else "Nav.TButton")
 
     def show_module(self, key) -> None:
-        """Open a module page (key int or str: 3, "7", "7.2"); a heading opens its first sub-module."""
+        """Open a module page (key int or str: 3, "7", "6.3"); a heading opens its first sub-module."""
         spec = module_spec(key)
         if self.current is not None:
             self.holders[self.current].pack_forget()

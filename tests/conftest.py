@@ -29,7 +29,7 @@ def sandbox(tmp_path: Path) -> Path:
     (common / "crop_info.csv").write_text(CROP_INFO, encoding="utf-8")
     (tmp_path / "resources").mkdir()
     shutil.copy(REPO_ROOT / "resources" / "as20.docx", tmp_path / "resources" / "as20.docx")
-    for f in (REPO_ROOT / "resources").glob("status_*"):              # Module 8.2 / 8.3 model + templates
+    for f in (REPO_ROOT / "resources").glob("status_*"):              # Module 7.2 / 7.3 model + templates
         shutil.copy(f, tmp_path / "resources" / f.name)
     (tmp_path / "Import_MasterList").mkdir()
     (tmp_path / "Import_Schedules").mkdir()

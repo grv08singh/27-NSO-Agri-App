@@ -1,24 +1,23 @@
-"""7.4 Confidential Sheet page: Season / Crop + 'Generate Confidential Sheet' (enabled only when 7.3 is done), then
+"""6.5 Confidential Sheet page: Season / Crop + 'Generate Confidential Sheet' (enabled only when 6.4 is done), then
 the sheet exactly as conf('P) (confidential.layout drawn by FormSheet) with two editable remark lines; Save writes
 the remarks and the sheet again; then Save Estimate PDF prints every sheet of the crop workbook into one PDF."""
 from __future__ import annotations
 
 from tkinter import ttk
 
-from krishi_soft.core import paths
-from krishi_soft.modules.m07_estimates import confidential
-from krishi_soft.modules.m07_estimates.page_common import GROUP, Picker, get_ctx
-from krishi_soft.ui.components import open_folder, show_error, tile_button
+from krishi_soft.modules.m06_estimates import confidential, done
+from krishi_soft.modules.m06_estimates.page_common import GROUP, Picker, get_ctx, open_estimates_folder
+from krishi_soft.ui.components import show_error, tile_button
 from krishi_soft.ui.form_grid import FormSheet, ScrollFrame
 from krishi_soft.ui.page_base import ModulePage
 from krishi_soft.ui.scaling import px
 
 
 class ConfidentialPage(ModulePage):
-    title = "Module 7.4 — Confidential Sheet"
-    subtitle = ("Not for Cotton (cotton runs as a whole from 7.1).  "
+    title = "Module 6.5 — Confidential Sheet"
+    subtitle = ("Not for Cotton (cotton runs as a whole from 6.2).  "
                 "Sheet conf('P) of the T-test workbook: current, previous-year and GCES yield with % S.E., % differences "
-                "(* = significant in 7.3), planned, analysed and response — the first sheet of the crop workbook.")
+                "(* = significant in 6.4), planned, analysed and response — the first sheet of the crop workbook.")
 
     def __init__(self, master, app):
         super().__init__(master, app)
@@ -26,15 +25,15 @@ class ConfidentialPage(ModulePage):
         self._saved_values: dict | None = None
         top = ttk.Frame(self)
         top.pack(fill="x")
-        self.picker = Picker(top, GROUP, with_samples=False, on_change=self._clear)
+        self.picker = Picker(top, GROUP, with_samples=False, on_change=self._clear,
+                             done_fn=lambda s, n, _sa, crops: done.confidential_done(self.state, self.year, s, n, crops))
         self.picker.pack(side="left", fill="y")
         acts = ttk.Frame(top)
         acts.pack(side="left", fill="y", padx=(16, 0))
         self.gen_btn = tile_button(acts, "Generate Confidential Sheet", self._generate, small=True)
         self.gen_btn.pack(anchor="w")
-        self.open_btn = ttk.Button(acts, text="Open estimates folder", state="disabled",
-                                   command=lambda: open_folder(paths.estimates_dir(self.state, self.year,
-                                                                                   self.picker.season()[1])))
+        self.open_btn = ttk.Button(acts, text="Open estimates folder",          # always enabled (F47)
+                                   command=lambda: open_estimates_folder(self.state, self.year, self.picker.season()[1]))
         self.open_btn.pack(anchor="w", pady=(10, 0))
         self.status = ttk.Label(self, style="Sub.TLabel", justify="left", wraplength=px(1100))
         self.status.pack(anchor="w", fill="x", pady=(8, 0))             # below the selection panel
@@ -74,13 +73,16 @@ class ConfidentialPage(ModulePage):
     def _update_button(self) -> None:
         (season, season_name), crop_cd = self.picker.season(), self.picker.crop_cd()
         ok = bool(season and crop_cd) and confidential.ready(self.state, self.year, season, season_name, crop_cd)
-        self.gen_btn.configure(state="normal" if ok else "disabled")
+        is_done = bool(self.picker.locked_selected())
+        self.gen_btn.configure(state="normal" if ok and not is_done else "disabled")
         if not crop_cd:
             msg = "Select a season and crop."
+        elif is_done:
+            msg = "Confidential Sheet already made for this crop; the 6.4 T-test has not changed since."
         elif ok:
             msg = "T-test results found — click Generate Confidential Sheet."
         else:
-            msg = "Complete 7.3 T-test for this crop first."
+            msg = "Complete 6.4 T-test for this crop first."
         self.status.configure(text=msg, style="Sub.TLabel" if ok or not crop_cd else "Error.TLabel")
 
     def _generate(self) -> None:
@@ -99,6 +101,7 @@ class ConfidentialPage(ModulePage):
             self.pdf_btn.configure(state="disabled")                  # after Save Confidential Sheet
             self._saved_values = None
             self._saved(res)
+            self.picker.update_done()                    # the crop is done now (locked; F47)
         self.app.run_task("Generating Confidential Sheet…",
                           lambda _p: confidential.generate(state, year, season, season_name, crop_cd), done)
 

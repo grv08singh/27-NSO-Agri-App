@@ -58,6 +58,15 @@ class FitScroll(ttk.Frame):
         self.canvas.bind("<Configure>", lambda _e: self.fit())
         self.inner.bind("<Configure>", lambda _e: self.fit())
         self.after(300, self._watch)
+        self._footer: ttk.Frame | None = None
+
+    def footer_frame(self) -> ttk.Frame:
+        """A bar under the scrolled area (not scrolled): what is put in it stays visible at the bottom whatever the
+        window size and the Windows scaling (Module 5 'View Schedule'; F47)."""
+        if self._footer is None:
+            self._footer = ttk.Frame(self, style=self.cget("style") or "TFrame", padding=(px(16), px(6), px(16), px(8)))
+            self._footer.grid(row=2, column=0, columnspan=2, sticky="ew")
+        return self._footer
 
     def _watch(self) -> None:
         """The page's wanted size changes without an event (a table filled, a form drawn): check a few times a

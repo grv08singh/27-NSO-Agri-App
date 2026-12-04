@@ -1,4 +1,4 @@
-"""Module 4 page: the Module 6 panel — Season radio buttons (+ All seasons; first season selected on arrival) and
+"""Module 4 page: the Module 6.1 panel — Season radio buttons (+ All seasons; first season selected on arrival) and
 Crop(s) tick boxes (Select All / Clear All; at least one) — + tile 'Generate NR' + Central / State NR lists +
 open-folder button. Files are saved per crop (service.generate)."""
 from __future__ import annotations

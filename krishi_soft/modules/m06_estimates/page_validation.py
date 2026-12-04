@@ -1,4 +1,4 @@
-"""Module 6 page: Season (one), Sample (one), Crop(s) (one or more; Select All / Clear All) — ui/selection_panel,
+"""Module 6.1 page: Season (one), Sample (one), Crop(s) (one or more; Select All / Clear All) — ui/selection_panel,
 first season and sample selected on arrival — + tile 'Validate Schedules' + result
 banner + failed-schedule list, from which errors can be ignored (one, several or all rows) so those schedules are
 added to the validated CSVs. Only the selected schedules are validated; the others keep their result."""
@@ -7,7 +7,7 @@ from __future__ import annotations
 from tkinter import messagebox, ttk
 
 from krishi_soft.core import paths
-from krishi_soft.modules.m06_validation import service
+from krishi_soft.modules.m06_estimates import validation as service
 from krishi_soft.ui.components import open_folder, show_error, tile_button
 from krishi_soft.ui.page_base import ModulePage
 from krishi_soft.ui.table import DataFrameTable
@@ -18,7 +18,7 @@ SAMPLE_NAMES = {"1": "Central", "2": "State"}
 
 
 class ValidationPage(ModulePage):
-    title = "Module 6 — Validate Schedules"
+    title = "Module 6.1 — Validate Schedules"
     subtitle = ("Checks the imported schedules of the selected season, sample and crop(s). "
                 "Passed schedules are copied to the 'validated' folder; failures are listed below and saved as "
                 "validation_failed.csv. Select rows to ignore their errors and add those schedules to the validated "
@@ -35,12 +35,15 @@ class ValidationPage(ModulePage):
                                     on_change=self._selection_edited)
         self.panel.pack(side="left", fill="y", padx=(0, 10))
         self.crop_grid = self.panel.crop_grid
+        self._crops_for: tuple = ()                       # (season, sample) of the crop list shown
         acts = ttk.Frame(bar)
         acts.pack(side="left", fill="y")
         tile_button(acts, "Validate Schedules", self._run).pack(anchor="w", fill="x")
         self.open_btn = ttk.Button(acts, text="Open folder", state="disabled", command=lambda: open_folder(self.folder))
         self.open_btn.pack(anchor="w", fill="x", pady=(8, 0))
         self.summary = ttk.Label(self, style="OkBanner.TLabel")
+        self.done_note = ttk.Label(self, style="Sub.TLabel", justify="left", wraplength=px(1000))
+        self.done_note.pack(anchor="w", pady=(8, 0))
         self.warn = ttk.Label(self, style="Sub.TLabel", justify="left", wraplength=px(1000))
         self.warn.pack(anchor="w", pady=(10, 0))
 
@@ -66,11 +69,29 @@ class ValidationPage(ModulePage):
         self.panel.set_seasons([(code, f"{code} · {name}" if name else code) for code, name in self.opts["seasons"]])
         self.panel.set_samples([(s, f"{SAMPLE_NAMES.get(s, s)} ({s})") for s in self.opts["samples"]])
         self.panel.select_first(sample=True)
+        self._load_crops()
         self._selection_edited()
 
     def _season_changed(self) -> None:
-        crops = self.opts["crops"].get(self.panel.season(), [])
-        self.panel.set_crops([(cd, f"{cd} - {nm}" if nm else cd) for cd, nm in crops])
+        self._load_crops()
+
+    def _load_crops(self, keep_ticks: bool = False) -> None:
+        """The season's crops, without those validated already for this sample whose schedules have not changed
+        since (F47; they come back when an input file changes)."""
+        season, sample = self.panel.season(), self.panel.sample()
+        ticks = set(self.panel.crops()) if keep_ticks else set()
+        crops = self.opts["crops"].get(season, [])
+        try:
+            done = service.validated_crops(self.state, self.year, season, sample)
+        except (OSError, ValueError):
+            done = set()
+        shown = [(cd, f"{cd} - {nm}" if nm else cd) for cd, nm in crops if cd not in done]
+        self.panel.set_crops(shown)
+        self.panel.select_crops([cd for cd, _t in shown if cd in ticks])
+        self._crops_for = (season, sample)
+        names = [f"{cd} - {nm}" if nm else cd for cd, nm in crops if cd in done]
+        self.done_note.configure(text=(f"Already validated, schedules unchanged since (not shown): {', '.join(names)}"
+                                       if names else ""))
 
     def _selection(self) -> service.Selection:
         return service.Selection(self.panel.season() or None, self.panel.sample() or None,
@@ -78,6 +99,8 @@ class ValidationPage(ModulePage):
 
     def _selection_edited(self) -> None:
         """A new choice: the list shown belongs to the previous selection."""
+        if (self.panel.season(), self.panel.sample()) != self._crops_for:    # another sample: other crops are done
+            self._load_crops(keep_ticks=True)
         self._clear_result()
 
     def _clear_result(self) -> None:
@@ -135,6 +158,7 @@ class ValidationPage(ModulePage):
                 return
             self.sel = sel
             self._show(res)
+            self._load_crops(keep_ticks=True)            # crops that all passed leave the list (F47)
         self.app.run_task("Validating schedules…", lambda _p: service.validate(state, year, sel), done)
 
     def _ignore(self) -> None:
@@ -157,6 +181,7 @@ class ValidationPage(ModulePage):
                 show_error("Ignore errors failed", err)
                 return
             self._show(res)
+            self._load_crops(keep_ticks=True)
         sel = self.sel
         self.app.run_task("Ignoring errors and re-validating…",
                           lambda _p: service.ignore_errors(state, year, uids, sel), done)

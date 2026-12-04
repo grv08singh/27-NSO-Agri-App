@@ -1,4 +1,4 @@
-"""Sub-module 8.1 page: Season radio buttons (the Module 6 panel; first season selected on arrival) + tile 'Generate RC7'
+"""Sub-module 7.1 page: Season radio buttons (the Module 6.1 panel; first season selected on arrival) + tile 'Generate RC7'
 + Open folder; below, tabs: Crop summary (NEXP, received, NEXNR, CONFAC and the estimate used, per sample and crop)
 and the cleaned RC7 of each sample (without EXPTID and SRL); both samples are saved in one <Season Nm>/RC7.csv.
 On arrival and when a season is chosen, a saved RC7.csv is shown as it is (no new run); Generate RC7 builds it
@@ -9,7 +9,7 @@ from datetime import datetime
 from tkinter import ttk
 
 from krishi_soft.core import paths
-from krishi_soft.modules.m08_status_report import rc7 as service
+from krishi_soft.modules.m07_status_report import rc7 as service
 from krishi_soft.ui.components import open_folder, show_error, tile_button
 from krishi_soft.ui.page_base import ModulePage
 from krishi_soft.ui.scaling import px
@@ -20,10 +20,10 @@ NL = "\n"
 
 
 class RC7Page(ModulePage):
-    title = "Module 8.1 — RC7 Preparation"
+    title = "Module 7.1 — RC7 Preparation"
     subtitle = ("Sch20RC7 of the selected season with NEXP (planned in the Master List), NEXNR (planned − received) "
                 "and CONFAC (10000 × driage or ginning ratio × conversion factor × recovery ratio of the crop's "
-                "estimate), cleaned with the RC7 cleaning rules; saved in one RC7.csv per season (input of 8.2 – 8.4).")
+                "estimate), cleaned with the RC7 cleaning rules; saved in one RC7.csv per season (input of 7.2 – 7.4).")
 
     def __init__(self, master, app):
         super().__init__(master, app)

@@ -1,8 +1,8 @@
-"""Module 3 page: Season radio buttons (the Module 6 panel; first season selected on arrival) + tiles 'Control Register (CR)' (by RO) and 'Crop-Wise CR' (by crop) + Central
+"""Module 3 page: Season radio buttons (the Module 6.1 panel; first season selected on arrival) + tiles 'Control Register (CR)' (by RO) and 'Crop-Wise CR' (by crop) + Central
 and State tables for the selected season; each tile also saves <Season Nm>_<Sample>_CR.csv /
 <Season Nm>_<Sample>_CropWise_CR.csv for the selected season only.
-On arrival and when a season is chosen, the tables saved before for that season are shown (Control Register, else
-Crop-Wise CR) without building the register again; a tile click always builds it again."""
+On arrival nothing is shown — no Control Register saved earlier (owner, 2026-12-04, F47); a tile click builds it from
+the latest schedules, and then choosing another season shows that season of the register built on the page."""
 from __future__ import annotations
 
 from tkinter import ttk
@@ -43,8 +43,9 @@ class ControlRegisterPage(ModulePage):
         self.panel.pack(side="left", fill="y", padx=(0, 14))
         tile_button(bar, "Control Register (CR)", lambda: self._run(RO_VIEW)).pack(side="left")
         tile_button(bar, "Crop-Wise CR", lambda: self._run(CROP_VIEW)).pack(side="left", padx=(12, 0))
-        self.open_btn = ttk.Button(bar, text="Open folder", state="disabled",
-                                   command=lambda: open_folder(paths.control_register_file(self.state, self.year).parent))
+        self.open_btn = ttk.Button(bar, text="Open folder",                    # made when missing
+                                   command=lambda: open_folder(paths.control_register_file(self.state, self.year).parent,
+                                                               create=True))
         self.open_btn.pack(side="left", padx=12)
         self.saved_lbl = ttk.Label(self, style="Sub.TLabel", justify="left", wraplength=px(900))
         self.saved_lbl.pack(anchor="w", pady=(6, 0))
@@ -74,7 +75,6 @@ class ControlRegisterPage(ModulePage):
         self.saved_lbl.configure(text="")
         self.central.clear()
         self.state_tbl.clear()
-        self.open_btn.configure(state="disabled")
         seasons = service.seasons(self.state, self.year) if self.state and self.year else []
         self.season_labels = {code: f"{code} · {name}" if name else code for code, name in seasons}
         self.season_names = {code: name or code for code, name in seasons}
@@ -94,27 +94,15 @@ class ControlRegisterPage(ModulePage):
 
     # ---------------------------------------------------------------- actions
     def _show(self) -> None:
-        """Show the selected season in the current view: from the register built on this page (no rebuild), else
-        from the tables saved for the season (this view, else the other one), else nothing."""
+        """Show the selected season in the current view from the register built on this page (no rebuild); nothing
+        before a tile is clicked — a register saved earlier is not shown (F47)."""
         season = self._season()
         tables = None
         if self.cr is not None:
             tables = dict(service.sample_tables(self.cr, self.view, season))
-        elif season:
-            name = self.season_names.get(season, season)
-            for view in (self.view, CROP_VIEW if self.view == RO_VIEW else RO_VIEW):
-                tables = service.load_saved(self.state, self.year, view, name)
-                if tables is not None:
-                    self.view = view
-                    when = service.saved_on(self.state, self.year, view, name)
-                    what = "Crop-Wise CR" if view == CROP_VIEW else "Control Register (CR)"
-                    self.saved_lbl.configure(text=f"Showing the {what} saved on {when:%d-%m-%Y %H:%M} — click a "
-                                                  "tile to build it again from the latest schedules.")
-                    self.open_btn.configure(state="normal")
-                    break
-            else:
-                self.saved_lbl.configure(text="")
-                self.open_btn.configure(state="disabled")
+        else:
+            self.saved_lbl.configure(text="Click Control Register (CR) or Crop-Wise CR to build it from the latest "
+                                          "schedules." if season else "")
         self._set_captions()
         if tables is None:
             self.central.clear()
@@ -142,7 +130,6 @@ class ControlRegisterPage(ModulePage):
                 return
             self.cr = cr
             self._show()
-            self.open_btn.configure(state="normal")
             self.saved_lbl.configure(text=f"Saved {len(cr.saved)} file(s): "
                                           + ", ".join(p.name for p in cr.saved))
         self.app.run_task("Generating Control Register…", lambda _p: service.generate(state, year, view, season), done)

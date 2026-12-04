@@ -1,9 +1,9 @@
-"""7.3 T-test — service (no tkinter). README §6, Module 7.3.
+"""6.4 T-test — service (no tkinter). README §6, Module 6.4.
 
 Port of the sheets comb('c) / comb('S) / pool(p) ("INTERMEDIATE TABLE 4") of the T-test workbooks in
 test-data/04_estimate/T-test and Confidential:
 
-  combined (double-fold, one 7.1 estimate per variety):  Y = Σ(Yi·Ai) / ΣAi          V = Σ(Vi·Ai²) / (ΣAi)²
+  combined (double-fold, one 6.2 estimate per variety):  Y = Σ(Yi·Ai) / ΣAi          V = Σ(Vi·Ai²) / (ΣAi)²
   single-fold (one variety, or one combined estimate):   Y = Y1                       V = V1
   pooled (Central c + State s):                           Y = (Yc·Vs + Ys·Vc)/(Vc+Vs)  V = Vc·Vs/(Vc+Vs)
   S.E. = √V (2 dec.)   % S.E. = S.E.·100 / Y (2 dec.)    Y, V rounded to whole numbers
@@ -23,9 +23,9 @@ import pandas as pd
 from krishi_soft.core import paths
 from krishi_soft.core.codes import clean
 from krishi_soft.core.years import shift_label
-from krishi_soft.modules.m07_estimates import excel, store, ttest_sheets
-from krishi_soft.modules.m07_estimates.info import SHEET_ORDER
-from krishi_soft.modules.m07_estimates.selection import crop_groups, crops as season_crops, state_code
+from krishi_soft.modules.m06_estimates import done, excel, store, ttest_sheets
+from krishi_soft.modules.m06_estimates.info import SHEET_ORDER
+from krishi_soft.modules.m06_estimates.selection import crop_groups, crops as season_crops, state_code
 
 T_LIMIT = 1.96
 SAMPLES = {"1": "Central", "2": "State"}
@@ -83,7 +83,7 @@ class Test:
 class SampleEstimate:
     sample: str                          # Central / State / Pooled
     fold: str                            # single / double / n-fold / pooled
-    parts: pd.DataFrame                  # the 7.1 rows used (CROPCODES, YIELD, VARIANCE, AREA, PLANNED, ANALYSED)
+    parts: pd.DataFrame                  # the 6.2 rows used (CROPCODES, YIELD, VARIANCE, AREA, PLANNED, ANALYSED)
     yield_: float | None
     variance: float | None
     se: float | None
@@ -110,14 +110,14 @@ class TTestResult:
     workbook: Path | None = None
 
 
-# ---------------------------------------------------------------- combining 7.1 rows
+# ---------------------------------------------------------------- combining 6.2 rows
 def _num(df: pd.DataFrame, col: str) -> pd.Series:
     return pd.to_numeric(df[col], errors="coerce")
 
 
 def choose_parts(rows: pd.DataFrame, varieties: list[str]) -> tuple[pd.DataFrame, str, str]:
-    """7.1 rows of one sample -> (rows used, fold, problem). Double-fold when the crop has two varieties and a
-    7.1 estimate exists for each; single-fold for one variety, or one estimate covering all varieties."""
+    """6.2 rows of one sample -> (rows used, fold, problem). Double-fold when the crop has two varieties and a
+    6.2 estimate exists for each; single-fold for one variety, or one estimate covering all varieties."""
     singles = {r["CROPCODES"]: r for r in rows.to_dict("records") if r["CROPCODES"] in varieties}
     together = rows[rows["CROPCODES"] == ",".join(varieties)]
     if len(varieties) > 1 and all(v in singles for v in varieties):
@@ -129,8 +129,8 @@ def choose_parts(rows: pd.DataFrame, varieties: list[str]) -> tuple[pd.DataFrame
         return pd.DataFrame([singles[varieties[0]]]), "single", ""
     if singles:
         miss = [v for v in varieties if v not in singles]
-        return pd.DataFrame(), "", f"no 7.1 estimate for crop code(s) {', '.join(miss)}"
-    return pd.DataFrame(), "", "no 7.1 estimate"
+        return pd.DataFrame(), "", f"no 6.2 estimate for crop code(s) {', '.join(miss)}"
+    return pd.DataFrame(), "", "no 6.2 estimate"
 
 
 def combine(parts: pd.DataFrame, sample: str, fold: str) -> SampleEstimate:
@@ -192,7 +192,7 @@ def run(state: str, year: str, season: str, season_name: str, crop_cd: str) -> T
     rows = store.load_estimate_rows(state, year, season_name)
     rows = rows[(rows["SEASON"] == season) & (rows["CROP_CD"] == crop_cd)]
     if rows.empty:
-        raise ValueError(f"No estimate in All_Est_Values.csv for crop {crop_cd} {crop_nm} — run 7.1 Prepare Estimate "
+        raise ValueError(f"No estimate in All_Est_Values.csv for crop {crop_cd} {crop_nm} — run 6.2 Prepare Estimate "
                          "for its crop codes and samples first")
     warnings, est = [], {}
     for code, name in SAMPLES.items():
@@ -202,21 +202,21 @@ def run(state: str, year: str, season: str, season_name: str, crop_cd: str) -> T
             continue
         est[name] = combine(parts, name, fold)
 
-    # inputs: previous year (previous All_Crops.csv), CES (7.2: this year or the latest of the 5 years before)
+    # inputs: previous year (previous All_Crops.csv), CES (6.3: this year or the latest of the 5 years before)
     prev_csv = store.all_crops(state, shift_label(year, -1), season_name)
     ces_yield, ces_pct, ces_year = store.latest_ces(state, year, season, season_name, crop_cd)
     ces_y, ces_se = _f(ces_yield), _f(ces_pct)
     ces_v = (ces_y * ces_se / 100) ** 2 if ces_y is not None and ces_se is not None else None
     inputs = {"CES yield": ces_yield, "CES % S.E.": ces_pct, "CES reference year": ces_year, "CES variance": ces_v}
     if not ces_yield:
-        warnings.append("No CES yield in 7.2 Information Accompanying (this year or the 5 years before) — CES "
+        warnings.append("No CES yield in 6.3 Information Accompanying (this year or the 5 years before) — CES "
                         "tests not available (N.A.)")
     prev = {}
     for name in ("Central", "State", "Pooled"):
         r = store.crop_row(prev_csv, season, crop_cd, name)
         var = _f(r.get("VARIANCE"))
         if var is None and _f(r.get("YIELD")) is not None and _f(r.get("PCT_SE")) is not None:
-            var = (_f(r.get("YIELD")) * _f(r.get("PCT_SE")) / 100) ** 2          # typed in 7.2 as yield(%SE)
+            var = (_f(r.get("YIELD")) * _f(r.get("PCT_SE")) / 100) ** 2          # typed in 6.3 as yield(%SE)
         prev[name] = (_f(r.get("YIELD")), var)
         inputs[f"Previous yield ({name})"] = r.get("YIELD", "")
         inputs[f"Previous variance ({name})"] = "" if var is None else round(var)
@@ -289,7 +289,7 @@ def _save(res: TTestResult) -> None:
              "YEAR": res.year, "SEASON_CODE": res.season, "SEASON": res.season_name, "SAMPLE_CODE": code,
              "SAMPLE": name, "CROP_CD": res.crop_cd, "CROP_NM": res.crop_nm, "YIELD": e.yield_, "PCT_SE": e.pct_se,
              "VARIANCE": e.variance, "AREA": e.area, "PLANNED": e.planned, "ANALYSED": e.analysed, "SE": e.se,
-             "FOLD": e.fold, "SOURCE": "7.3 T-test"}
+             "FOLD": e.fold, "SOURCE": "6.4 T-test"}
         for key, t in zip(("PREV", "CES", "CS"), e.tests):
             r[f"T_{key}"], r[f"SIG_{key}"] = t.t, t.result
         rows.append(r)
@@ -298,3 +298,5 @@ def _save(res: TTestResult) -> None:
     res.workbook = excel.write_sheets(paths.crop_workbook_file(res.state, res.year, res.season_name, res.crop_cd,
                                                                 res.crop_nm),
                                       pages, order=SHEET_ORDER)
+    if res.estimates:                                     # locked in 6.4 until the 6.2 output changes (F47)
+        done.mark_ttest(res.state, res.year, res.season, res.season_name, res.crop_cd, res.workbook, list(pages))

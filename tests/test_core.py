@@ -116,7 +116,7 @@ def test_selection_panel_select_all_clear_all_and_one_choice():
 
         bare = SelectionPanel(root, samples=None, crops=None)                           # Module 3: Season only
         assert bare.crop_grid is None and bare.crops() == []
-        plain = SelectionPanel(root, samples=None, crops=MANY, bulk=False)              # 7.1: no Select All
+        plain = SelectionPanel(root, samples=None, crops=MANY, bulk=False)              # 6.2: no Select All
         assert not plain.crop_grid.bulk_buttons
 
         one = SelectionPanel(root, samples=None, crops=ONE)
@@ -141,3 +141,53 @@ def test_inbox_waiting_and_move_processed(sandbox):
         ("TN", "a.mdb"), ("b.mdb",)]
     assert inbox.waiting(root, ["*.mdb"]) == []                     # the processed folder is not looked in
     assert (root / "~$lock.mdb").exists() and (root / "notes.txt").exists()
+
+
+def test_validation_is_the_first_crop_estimates_sub_module():
+    """F49: Validate Schedules = 6.1 under Crop Estimates (6); Status Report = 7; the heading opens 6.1."""
+    from krishi_soft.modules import registry
+    from krishi_soft.modules.m06_estimates.page_validation import ValidationPage
+    assert [m.key for m in registry.MODULES] == ["2", "3", "4", "5", "6", "6.1", "6.2", "6.3", "6.4", "6.5",
+                                                 "7", "7.1", "7.2", "7.3", "7.4"]
+    assert [m.title for m in registry.MODULES if m.parent == "6"] == [
+        "Validate Schedules", "Prepare Estimate", "Information Accompanying", "T-test", "Confidential Sheet"]
+    assert registry.spec("6").page is ValidationPage and registry.spec(6).key == "6.1"
+    assert registry.spec("7").title == "RC7 Preparation"
+
+
+def test_renamed_output_folders_are_moved_once(sandbox):
+    """F50: a06_validation -> a06_1_Validation, a07_Estimates -> a06_2_Estimates, a08_Generated_RC7 ->
+    a07_Status_Report; files kept; an empty new folder is replaced; both holding files -> warning, nothing moved."""
+    from krishi_soft.core import paths
+    art = sandbox / "artifacts"
+    (art / "a06_validation" / "TN" / "2025-26").mkdir(parents=True)
+    (art / "a06_validation" / "TN" / "2025-26" / "validation_failed.csv").write_text("x", encoding="utf-8")
+    (art / "a07_Estimates" / "TN").mkdir(parents=True)
+    (art / "a07_Estimates" / "TN" / "All_Crops.csv").write_text("y", encoding="utf-8")
+    (art / "a06_2_Estimates").mkdir()                                       # empty: made by the app
+    (art / "a08_Generated_RC7" / "TN").mkdir(parents=True)
+    (art / "a07_Status_Report" / "TN").mkdir(parents=True)                  # both hold something
+    msgs = paths.migrate_renamed_folders()
+    assert paths.validation_dir("TN", "2025-26").joinpath("validation_failed.csv").read_text(encoding="utf-8") == "x"
+    assert (art / "a06_2_Estimates" / "TN" / "All_Crops.csv").exists()
+    assert not (art / "a06_validation").exists() and not (art / "a07_Estimates").exists()
+    assert (art / "a08_Generated_RC7").exists() and sum(m.startswith("WARNING") for m in msgs) == 1
+    assert [m for m in paths.migrate_renamed_folders() if not m.startswith("WARNING")] == []     # once
+
+
+def test_renamed_folder_moved_file_by_file_when_windows_refuses(sandbox, monkeypatch):
+    """F50: a folder held open by another program cannot be renamed on Windows — its files are moved one by one."""
+    from pathlib import Path
+    from krishi_soft.core import paths
+    old = sandbox / "artifacts" / "a07_Estimates" / "TN" / "2025-26" / "KHARIF"
+    old.mkdir(parents=True)
+    (old / "03_KHARIF_JOWAR.xlsx").write_bytes(b"book")
+
+    def refuse(self, target):
+        raise PermissionError(5, "Access is denied")
+    monkeypatch.setattr(Path, "rename", refuse)
+    msgs = paths.migrate_renamed_folders()
+    assert msgs == [f"Moved the files of {sandbox / 'artifacts' / 'a07_Estimates'} -> "
+                    f"{sandbox / 'artifacts' / 'a06_2_Estimates'}"]
+    assert paths.crop_workbook_file("TN", "2025-26", "KHARIF", "03", "JOWAR").read_bytes() == b"book"
+    assert not (sandbox / "artifacts" / "a07_Estimates").exists()

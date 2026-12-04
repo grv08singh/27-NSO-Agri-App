@@ -1,12 +1,12 @@
-"""The two 'State Details' input books of the report workbooks, built from the app's data (README Module 8.2, §8 F35).
+"""The two 'State Details' input books of the report workbooks, built from the app's data (README Module 7.2, §8 F35).
 
 In Excel the chain starts from 'CY State Details & Capital-N.xlsx' (current year) and 'PY State Details ...'
 (previous year): sheet RC-7 (the cleaned RC7 rows) and sheet Crops (state, year, season and crop list with Hindi
 names). Here:
-  RC-7  / RC-7(PY)    = RC7.csv of 8.1 for the year / the previous year (same season); no file -> no rows
+  RC-7  / RC-7(PY)    = RC7.csv of 7.1 for the year / the previous year (same season); no file -> no rows
   Crops / Crops(PY)   = from the Master List: state (STATENAME upper-case, code, HSTATENAME), YEAR label, season
                         (SEASONNAME, code, HSEASONNAME), crops of the season in Master List order (the crop as RC7
-                        has it after 8.1's merge 55 -> 12, 57 -> 56, 52 -> 14), CROP_NM and HCROPNAME at crop level;
+                        has it after 7.1's merge 55 -> 12, 57 -> 56, 52 -> 14), CROP_NM and HCROPNAME at crop level;
                         the previous year uses the same crop list (the annexures put both years side by side by row).
 """
 from __future__ import annotations
@@ -21,7 +21,7 @@ from krishi_soft.core import paths, repo
 from krishi_soft.core.codes import clean, crop_cd, pad, strip_zeros
 from krishi_soft.core.xlcalc import ArraySheet, FormulaSheet, Sheet
 from krishi_soft.core.years import shift_label
-from krishi_soft.modules.m08_status_report.rc7 import merged_crop
+from krishi_soft.modules.m07_status_report.rc7 import merged_crop
 
 RC7_LAYOUT = ["RC", "ST", "YR", "SESON", "CROP", "NEXP", "NEXNR", "CONFAC", "STAT", "DIST", "VILL", "RSV", "EXPNO",
               "STAGIN", "REXML", "CCE", "CFC", "RCSSN", "E1", "E2", "E9", "E10", "E11", "E12", "ADH", "QTYG", "QTYP",
@@ -160,11 +160,11 @@ def input_books(ctx: Context) -> tuple[dict[str, dict[str, Sheet]], list[str]]:
     warnings = list(ctx.warnings)
     cy = rc7_rows(ctx.state, ctx.year, ctx.season_name)
     if cy.empty:
-        raise ValueError(f"No RC7.csv for {ctx.season_name} {ctx.year} — run 8.1 RC7 Preparation first")
+        raise ValueError(f"No RC7.csv for {ctx.season_name} {ctx.year} — run 7.1 RC7 Preparation first")
     py = rc7_rows(ctx.state, ctx.previous_year, ctx.season_name)
     if py.empty:
         warnings.append(f"No RC7.csv for {ctx.season_name} {ctx.previous_year} (previous year): its columns are "
-                        f"empty — run 8.1 for {ctx.previous_year} to fill them.")
+                        f"empty — run 7.1 for {ctx.previous_year} to fill them.")
     books = {
         "SD_CY": {"RC-7": rc7_sheet(cy), "Crops": crops_sheet("SD_CY", "Crops", ctx, ctx.year)},
         "SD_PY": {"RC-7(PY)": rc7_sheet(py), "Crops(PY)": crops_sheet("SD_PY", "Crops(PY)", ctx, ctx.previous_year)},

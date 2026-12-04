@@ -11,12 +11,24 @@ class ModulePage(ttk.Frame):
     """A module's home page. `app` is the MainWindow (app.ctx = Year/State, app.run_task)."""
 
     title = ""
-    subtitle = ""
+    subtitle = ""          # what the page does — documentation only, not shown (owner, 2026-12-04, F47)
 
     def __init__(self, master, app):
         super().__init__(master, padding=px(16))
         self.app = app
-        page_header(self, self.title, self.subtitle).pack(anchor="w", fill="x", pady=(0, px(12)))
+        page_header(self, self.title).pack(anchor="w", fill="x", pady=(0, px(12)))
+
+    def footer(self) -> ttk.Frame:
+        """A bar fixed at the bottom of the page's scrolling holder (ui/scroll.FitScroll.footer_frame): always
+        visible; without such a holder, a bar packed at the bottom of the page."""
+        m = self.master
+        while m is not None and not hasattr(m, "footer_frame"):
+            m = m.master
+        if m is not None:
+            return m.footer_frame()
+        f = ttk.Frame(self)
+        f.pack(side="bottom", fill="x")
+        return f
 
     @property
     def state(self) -> str:

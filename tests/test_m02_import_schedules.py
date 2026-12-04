@@ -43,3 +43,15 @@ def test_village_name_and_lgd_filled_in_the_master_list(sandbox):
     got = repo.load_masterlist("Tamil Nadu", "2025-26")
     assert got.VILL_NM.tolist() == ["Kanchipadi", "Puthur", ""]          # substituted plot: the original village
     assert got.VILL_LGD.tolist() == ["111", "", ""]                      # PUTHUR twice in the district: left blank
+
+
+def test_imported_schedules_shown_on_arrival(sandbox):
+    """F47: Module 2 shows the schedules imported before for the State + Year, newest import first."""
+    import pandas as pd
+    from krishi_soft.core import repo
+    from krishi_soft.modules.m02_import_schedules import service
+    assert service.imported_schedules("Tamil Nadu", "2025-26").empty
+    repo.save(pd.DataFrame({"UID": ["a", "b"], "TIMESTAMP": ["2026-11-01 10:00:00", "2026-12-01 09:00:00"]}),
+              repo.schedule_table_file("Tamil Nadu", "2025-26", "Sch20RC7"))
+    df = service.imported_schedules("Tamil Nadu", "2025-26")
+    assert df.UID.tolist() == ["b", "a"] and service.last_import(df) == "2026-12-01 09:00:00"

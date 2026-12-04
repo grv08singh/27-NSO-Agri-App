@@ -47,6 +47,50 @@ def _art(key: str) -> Path:
     return artifacts_dir() / _s().artifacts[key]
 
 
+def migrate_renamed_folders() -> list[str]:
+    """Move artifact folders of an earlier name ([artifacts_renamed] of config.toml) to their current name, once
+    (called at start-up; owner, 2026-12-04, F50). The new folder must not exist yet — or be empty; when both hold
+    files nothing is moved and a warning is returned. Returns one message per folder handled."""
+    msgs = []
+    for old_name, key in _s().renamed.items():
+        old, new = artifacts_dir() / old_name, _art(key)
+        if not old.is_dir() or old == new:
+            continue
+        if new.is_dir() and not any(new.iterdir()):
+            new.rmdir()                                   # an empty folder made by the app: replace it
+        if new.exists():
+            msgs.append(f"WARNING: both {old} and {new} exist — move the files of {old_name} by hand")
+            continue
+        try:
+            old.rename(new)
+            msgs.append(f"Moved {old} -> {new}")
+        except OSError:                                   # Windows refuses while a window / watcher holds the folder
+            msgs += _move_contents(old, new)
+    return msgs
+
+
+def _move_contents(old: Path, new: Path) -> list[str]:
+    """Fallback of migrate_renamed_folders: move file by file, then remove the emptied old folders (an old folder
+    still held open by another program stays, empty)."""
+    failed = []
+    for f in sorted(p for p in old.rglob("*") if p.is_file()):
+        dest = new / f.relative_to(old)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            f.replace(dest)
+        except OSError as e:                              # e.g. the workbook is open in Excel
+            failed.append(f"{f.name} ({e.strerror})")
+    for d in sorted((p for p in old.rglob("*") if p.is_dir()), key=lambda p: len(p.parts), reverse=True) + [old]:
+        try:
+            d.rmdir()
+        except OSError:
+            pass
+    if failed:
+        return [f"WARNING: moved {old} -> {new} except {len(failed)} file(s) in use: " + ", ".join(failed[:5])]
+    left = " (the empty old folder is still open in another program; delete it later)" if old.exists() else ""
+    return [f"Moved the files of {old} -> {new}{left}"]
+
+
 # ---------------------------------------------------------------- a00 common db
 def crop_info_file() -> Path:
     return _art("common_db") / _s().files["crop_info"]
@@ -146,7 +190,7 @@ def schedule_template() -> Path:
 
 
 def cotton_template_file() -> Path:
-    """resources/cotton_estimate_template.xlsx (Module 7 cotton)."""
+    """resources/cotton_estimate_template.xlsx (Module 6 cotton)."""
     return resources_dir() / _s().files["cotton_template"]
 
 
@@ -167,9 +211,14 @@ def ignored_errors_file(state: str, year: str) -> Path:
     return validation_dir(state, year) / _s().files["ignored_errors"]
 
 
+def validation_done_file(state: str, year: str) -> Path:
+    """Module 6.1: crops validated, with the fingerprint of their schedules (core/done_log.py)."""
+    return validation_dir(state, year) / _s().files["done_log"]
+
+
 # ---------------------------------------------------------------- a07 estimates
 def estimates_dir(state: str, year: str, season_name: str) -> Path:
-    """artifacts/a07_Estimates/<State>/<Year>/<Season Name>/"""
+    """artifacts/a06_2_Estimates/<State>/<Year>/<Season Name>/ (Sub-modules 6.2 - 6.5)"""
     return _art("estimates") / safe_name(state) / year / safe_name(season_name)
 
 
@@ -197,29 +246,39 @@ def all_crops_file(state: str, year: str, season_name: str) -> Path:
     return estimates_dir(state, year, season_name) / _s().files["all_crops"]
 
 
+def estimates_done_file(state: str, year: str, season_name: str) -> Path:
+    """6.2 - 6.5: crops prepared, with the fingerprint of their inputs (core/done_log.py)."""
+    return estimates_dir(state, year, season_name) / _s().files["done_log"]
+
+
 # ---------------------------------------------------------------- a08 status report
 def status_report_dir(state: str, year: str, season_name: str) -> Path:
-    """artifacts/a08_Generated_RC7/<State>/<Year>/<Season Name>/ (Module 8)"""
+    """artifacts/a07_Status_Report/<State>/<Year>/<Season Name>/ (Module 7)"""
     return _art("status_report") / safe_name(state) / year / safe_name(season_name)
 
 
 def rc7_file(state: str, year: str, season_name: str) -> Path:
-    """8.1: RC7.csv (Central and State rows of the season); input of 8.2 and 8.3."""
+    """7.1: RC7.csv (Central and State rows of the season); input of 7.2 and 7.3."""
     return status_report_dir(state, year, season_name) / _s().files["rc7_out"]
 
 
 def tables_file(state: str, year: str, season_name: str) -> Path:
-    """8.2: Tables.xlsx"""
+    """7.2: Tables.xlsx"""
     return status_report_dir(state, year, season_name) / _s().files["tables_xlsx"]
 
 
 def annexures_file(state: str, year: str, season_name: str) -> Path:
-    """8.3: Annexures.xlsx"""
+    """7.3: Annexures.xlsx"""
     return status_report_dir(state, year, season_name) / _s().files["annexures_xlsx"]
 
 
+def annex_input_file(state: str, year: str, season_name: str, annex: str) -> Path:
+    """7.3: the values of Annex-XVI / XVII / XVIII (annex 'XVI' ...) typed on the page for that year (F54)."""
+    return status_report_dir(state, year, season_name) / _s().files[f"annex_{annex.lower()}_csv"]
+
+
 def status_model_file() -> Path:
-    """8.2 / 8.3: formulas of the reference report workbooks (tools/make_status_report_model.py)."""
+    """7.2 / 7.3: formulas of the reference report workbooks (tools/make_status_report_model.py)."""
     return resources_dir() / _s().files["status_model"]
 
 
@@ -232,7 +291,7 @@ def status_annexures_template() -> Path:
 
 
 def charts_file(state: str, year: str, season_name: str) -> Path:
-    """8.4: Charts.xlsx"""
+    """7.4: Charts.xlsx"""
     return status_report_dir(state, year, season_name) / _s().files["charts_xlsx"]
 
 

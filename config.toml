@@ -17,10 +17,15 @@ imported_schedules = "a02_imported_Schedules"
 control_register   = "a03_Control_Register"
 nr                 = "a04_NR"
 schedule_print     = "a05_Schedule_print"
-validation         = "a06_validation"
-estimates          = "a07_Estimates"
-status_report      = "a08_Generated_RC7"       # Module 8: <State>/<Year>/<Season Name>/
+validation         = "a06_1_Validation"        # Sub-module 6.1: <State>/<Year>/
+estimates          = "a06_2_Estimates"         # Sub-modules 6.2 - 6.5: <State>/<Year>/<Season Name>/
+status_report      = "a07_Status_Report"       # Module 7: <State>/<Year>/<Season Name>/
 run_reports        = "z99_logs"
+
+[artifacts_renamed]                         # earlier folder name -> [artifacts] key; moved once at start-up (F50)
+a06_validation    = "validation"
+a07_Estimates     = "estimates"
+a08_Generated_RC7 = "status_report"
 
 [files]
 crop_info          = "crop_info.csv"
@@ -37,23 +42,27 @@ state_nr           = "State_NR_{crop}.csv"
 nr_season_dir      = "Season_{season}"              # NR of one season: <date>/Season_<code>/ (Module 4)
 validated_dir      = "validated"
 validation_failed  = "validation_failed.csv"
-ignored_errors     = "ignored_errors.csv"           # errors the user chose to ignore (Module 6)
-all_est_values     = "All_Est_Values.csv"           # 7.1 result rows; input of 7.3
-district_area      = "CropWise_District_Area.csv"   # 7.1 area of CROPCODE + DISTRICT, reused next time
-crop_workbook      = "{crop_cd}_{season_name}_{crop_nm}.xlsx"   # 7.1-7.4: Confidential, IA, T-test, 7.1 sheets
-crop_pdf           = "{crop_cd}_{season_name}_{crop_nm}.pdf"    # 7.4: every sheet of the crop workbook
-all_crops          = "All_Crops.csv"                # 7.2-7.4: one row per crop estimate (crop + sample) of the season
-rc7_out            = "RC7.csv"                      # 8.1: cleaned RC7 of the season (Central + State rows)
-tables_xlsx        = "Tables.xlsx"                  # 8.2
-annexures_xlsx     = "Annexures.xlsx"               # 8.3
-charts_xlsx        = "Charts.xlsx"                  # 8.4
-status_model       = "status_report_model.json.gz"      # 8.2 / 8.3: formulas of the reference workbooks (tools/make_status_report_model.py)
-status_tables_template    = "status_tables_template.xlsx"     # 8.2: layout of Tables.xlsx
-status_annexures_template = "status_annexures_template.xlsx"  # 8.3: layout of Annexures.xlsx
+ignored_errors     = "ignored_errors.csv"           # errors the user chose to ignore (Module 6.1)
+done_log           = "done_log.csv"                 # Modules 6.1-6.5: crops done, with the fingerprint of their inputs
+all_est_values     = "All_Est_Values.csv"           # 6.2 result rows; input of 6.4
+district_area      = "CropWise_District_Area.csv"   # 6.2 area of CROPCODE + DISTRICT, reused next time
+crop_workbook      = "{crop_cd}_{season_name}_{crop_nm}.xlsx"   # 6.2-6.5: Confidential, IA, T-test, 6.2 sheets
+crop_pdf           = "{crop_cd}_{season_name}_{crop_nm}.pdf"    # 6.5: every sheet of the crop workbook
+all_crops          = "All_Crops.csv"                # 6.3-6.5: one row per crop estimate (crop + sample) of the season
+rc7_out            = "RC7.csv"                      # 7.1: cleaned RC7 of the season (Central + State rows)
+tables_xlsx        = "Tables.xlsx"                  # 7.2
+annexures_xlsx     = "Annexures.xlsx"               # 7.3
+annex_xvi_csv      = "Annex_XVI.csv"                # 7.3: Annex-XVI values typed on the page (training), per year
+annex_xvii_csv     = "Annex_XVII.csv"               # 7.3: Annex-XVII values (CES experiments planned / analysed per crop)
+annex_xviii_csv    = "Annex_XVIII.csv"              # 7.3: Annex-XVIII values (supervision of experiments)
+charts_xlsx        = "Charts.xlsx"                  # 7.4
+status_model       = "status_report_model.json.gz"      # 7.2 / 7.3: formulas of the reference workbooks (tools/make_status_report_model.py)
+status_tables_template    = "status_tables_template.xlsx"     # 7.2: layout of Tables.xlsx
+status_annexures_template = "status_annexures_template.xlsx"  # 7.3: layout of Annexures.xlsx
 edit_log           = "edit_log.csv"
 schedule_docx      = "{uid}.docx"
 schedule_template  = "as20.docx"
-cotton_template    = "cotton_estimate_template.xlsx"   # 7.1 cotton: layout of KH_4_Picking_Cotton_Estimate.xlsx (tools/make_cotton_template.py)
+cotton_template    = "cotton_estimate_template.xlsx"   # 6.2 cotton: layout of KH_4_Picking_Cotton_Estimate.xlsx (tools/make_cotton_template.py)
 app_log            = "krishi_soft.log"
 
 [import]

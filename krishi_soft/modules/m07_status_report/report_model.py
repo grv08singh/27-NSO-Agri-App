@@ -1,4 +1,4 @@
-"""The report-workbook model of 8.2 / 8.3 (README Module 8, §8 F35): the reference workbooks' formulas
+"""The report-workbook model of 7.2 / 7.3 (README Module 7, §8 F35): the reference workbooks' formulas
 (resources/status_report_model.json.gz, tools/make_status_report_model.py) + the native helper sheets
 (status_sheets.py) + the two input books built from the app's data (SD_CY / SD_PY, inputs.py), evaluated by
 core/xlcalc.py."""
@@ -10,7 +10,7 @@ from functools import lru_cache
 
 from krishi_soft.core import paths
 from krishi_soft.core.xlcalc import Book, Engine, FormulaSheet, Sheet
-from krishi_soft.modules.m08_status_report.status_sheets import _cells, native_sheet
+from krishi_soft.modules.m07_status_report.status_sheets import _cells, native_sheet
 
 INPUT_BOOKS = ("SD_CY", "SD_PY")
 

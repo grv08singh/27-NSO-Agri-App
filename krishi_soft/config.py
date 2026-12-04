@@ -20,6 +20,7 @@ class Settings:
     artifacts: dict[str, str]
     files: dict[str, str]
     imports: dict[str, list[str]]
+    renamed: dict[str, str]    # [artifacts_renamed]: earlier artifact folder name -> [artifacts] key
 
     def folder(self, key: str) -> Path:
         p = Path(self.folders[key])
@@ -31,7 +32,8 @@ def load(path: Path | str) -> Settings:
     with open(path, "rb") as fh:
         data = tomllib.load(fh)
     return Settings(base=path.parent, folders=data["folders"], artifacts=data["artifacts"],
-                    files=data["files"], imports=data.get("import", {}))
+                    files=data["files"], imports=data.get("import", {}),
+                    renamed=data.get("artifacts_renamed", {}))
 
 
 _active: Settings | None = None

@@ -1,5 +1,6 @@
-"""8.4 Charts (README Module 8.4): one line chart per crop of the season — the 5-year trend of the yield rate under
-ICS (Pooled; Combined for cotton) and CES, read from sheet Annex-XXV of Annexures.xlsx (8.3), drawn as in
+"""7.4 Charts (README Module 7.4): one line chart per crop of the season — the 5-year trend of the yield rate under
+ICS (Pooled; Combined for cotton) and CES — the yields of Annex-XXV, read from each year's All_Crops.csv (Module 6,
+or filled in on the 7.3 Annexures page: yields.py; F51 – F53 — not from Annexures.xlsx), drawn as in
 test-data/12_Charts/08 Charts - Color.docx: title 'CHART – V(a) / TREND OF YIELD RATES UNDER ICS & CES <first> to
 <last> / CROP: <name>', ICS circles (blue) and CES triangles (orange), values on the points, legend at the bottom,
 y axis 'Yield Rate (Kg./Hect.)', a note under the chart for the years without CES.
@@ -7,12 +8,11 @@ y axis 'Yield Rate (Kg./Hect.)', a note under the chart for the years without CE
 Saved: Charts.xlsx, sheet Chart-V — per crop a block with the title, the chart and its small data table."""
 from __future__ import annotations
 
-import re
 import string
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from openpyxl import Workbook, load_workbook
+from openpyxl import Workbook
 from openpyxl.chart import LineChart, Reference
 from openpyxl.chart.label import DataLabelList
 from openpyxl.chart.marker import Marker
@@ -20,14 +20,13 @@ from openpyxl.styles import Alignment, Border, Font, Side
 from openpyxl.worksheet.pagebreak import Break
 
 from krishi_soft.core import paths
-from krishi_soft.core.codes import clean
-from krishi_soft.modules.m08_status_report import inputs
-from krishi_soft.modules.m08_status_report.report import (YEARS, YIELD_BLOCKS, YIELD_SHEET, YIELD_SIDES, _save)
+from krishi_soft.core.years import shift_label
+from krishi_soft.modules.m07_status_report import inputs, report
+from krishi_soft.modules.m07_status_report.report import YEARS, _save
 
 SHEET = "Chart-V"
 BLOCK_ROWS = 26                                  # rows per crop block (one printed page each)
 ICS_COLOUR, CES_COLOUR = "4472C4", "ED7D31"      # Office accent 1 / accent 2, as the reference charts
-_YEAR = re.compile(r"(\d{4}-\d{2})\s*$")
 
 
 @dataclass
@@ -45,34 +44,16 @@ class ChartsResult:
     warnings: list[str] = field(default_factory=list)
 
 
-def _num(v) -> float | None:
-    try:
-        return float(v) if v not in (None, "") else None
-    except (TypeError, ValueError):
-        return None
-
-
-def read_trends(path: Path) -> list[CropTrend]:
-    """The Pooled rows of Annex-XXV: per crop, ICS and CES yield of the 5 years (oldest first)."""
-    ws = load_workbook(path, data_only=True)[YIELD_SHEET]
-    heads = []                                   # year labels, k = 0 (selected year) .. 4
-    for k in range(YEARS):
-        cell = ws.cell(row=YIELD_BLOCKS[k // 2] - 1, column=YIELD_SIDES[k % 2]).value
-        m = _YEAR.search(clean(cell))
-        heads.append(m.group(1) if m else "")
+def trends_of(state: str, year: str, ctx: inputs.Context) -> list[CropTrend]:
+    """Per crop of the season: ICS (Pooled; Combined for cotton) and CES yield of the 5 years, oldest first — the
+    numbers of Annex-XXV (report.yield_rows over each year's All_Crops.csv), incl. the yields typed on this page."""
+    rows = report.yield_rows(state, year, ctx)
+    years = [shift_label(year, -k) for k in range(YEARS)]
     out = []
-    for i in range(inputs.MAX_CROPS):
-        label = clean(ws.cell(row=YIELD_BLOCKS[0] + 3 * i, column=1).value)
-        if not label:
-            continue
-        name = label.split("\n")[-1].strip() or label
-        ics, ces = [], []
-        for k in range(YEARS):
-            pooled = YIELD_BLOCKS[k // 2] + 3 * i + 2
-            c0 = YIELD_SIDES[k % 2]
-            ics.append(_num(ws.cell(row=pooled, column=c0).value))
-            ces.append(_num(ws.cell(row=pooled - 2, column=c0 + 2).value))         # merged over the crop's rows
-        out.append(CropTrend(name, heads[::-1], ics[::-1], ces[::-1]))
+    for i, crop in enumerate(ctx.crops):
+        ics = [rows[(i, k)]["Pooled"][0] for k in range(YEARS)]
+        ces = [rows[(i, k)]["CES"][0] for k in range(YEARS)]
+        out.append(CropTrend(crop.name, years[::-1], ics[::-1], ces[::-1]))
     return out
 
 
@@ -149,17 +130,16 @@ def write_charts(trends: list[CropTrend], target: Path) -> Path:
 
 def generate(state: str, year: str, season: str) -> ChartsResult:
     ctx = inputs.context(state, year, season)
-    source = paths.annexures_file(state, year, ctx.season_name)
-    if not source.exists():
-        raise ValueError(f"No Annexures.xlsx for {ctx.season_name} {year} — run 8.3 Annexures first")
-    trends = read_trends(source)
-    warnings = []
+    trends = trends_of(state, year, ctx)
+    warnings = list(ctx.warnings)
     shown = [t for t in trends if any(v is not None for v in t.ics + t.ces)]
     if not shown:
-        warnings.append(f"{YIELD_SHEET} has no ICS or CES yields — the charts are empty (run 7.3 for the crops).")
+        warnings.append(f"No ICS or CES yield of {ctx.season_name} {trends[0].years[0] if trends else ''} to {year} "
+                        "for any crop — the charts are empty (fill in the 5-year yields on 7.3 Annexures, or run 6.4).")
         shown = trends
     elif len(shown) < len(trends):
         skipped = [t.name for t in trends if t not in shown]
-        warnings.append(f"No chart for {', '.join(skipped)}: no ICS or CES yield in the 5 years.")
+        warnings.append(f"No chart for {', '.join(skipped)}: no ICS or CES yield in the 5 years — fill them in on "
+                        "7.3 Annexures.")
     path = write_charts(shown, paths.charts_file(state, year, ctx.season_name))
     return ChartsResult(path, shown, warnings)

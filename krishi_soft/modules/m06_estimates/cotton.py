@@ -1,8 +1,8 @@
-"""Module 7 for cotton — service (no tkinter). README §6, Module 7 Cotton.
+"""Module 6 for cotton — service (no tkinter). README §6, Module 6 Cotton.
 
 Port of test-data/04_estimate/Cotton-4-picking/KH_4_Picking_Cotton_Estimate.xlsx (its sheets cal, Cotton, info(p),
 T-test, conf(p)). Cotton is estimated for all its crop codes together (COTTON_A and COTTON_B of the season) and both
-samples together ("Combined", sample code 4); 7.1 Submit runs the whole of Module 7.
+samples together ("Combined", sample code 4); 6.2 Submit runs the whole of Module 7.
 
 Plots:   A-type (COTTON_A codes): x = weight of the first 2 or 4 pickings ("2-picking" / "4-picking"), y = weight of
          all pickings (Sch20Block5p2 SRL 1.. and the 'Total' row 99, kg -> g); B-type (COTTON_B): one weight, all
@@ -23,9 +23,9 @@ import pandas as pd
 from krishi_soft.core import lookups, paths, repo
 from krishi_soft.core.codes import clean, strip_zeros
 from krishi_soft.core.years import shift_label
-from krishi_soft.modules.m07_estimates import data, info, selection, store
-from krishi_soft.modules.m07_estimates.selection import SAMPLE_NAMES, crops as season_crops, state_code
-from krishi_soft.modules.m07_estimates.ttest import T_LIMIT, xround
+from krishi_soft.modules.m06_estimates import data, info, selection, store
+from krishi_soft.modules.m06_estimates.selection import SAMPLE_NAMES, crops as season_crops, state_code
+from krishi_soft.modules.m06_estimates.ttest import T_LIMIT, xround
 
 COTTON = "COTTON"
 SAMPLE, SAMPLE_CODE = "Combined", "4"
@@ -143,7 +143,7 @@ def plots(state: str, year: str, season: str, a_codes, b_codes, picking: int) ->
             out.append(p)
     msgs = []
     if warn["not validated"]:
-        msgs.append(f"{warn['not validated']} harvested schedule(s) are not validated (Module 6) — counted as not "
+        msgs.append(f"{warn['not validated']} harvested schedule(s) are not validated (Module 6.1) — counted as not "
                     "received (nr)")
     if warn["no picking weight"]:
         msgs.append(f"{warn['no picking weight']} validated schedule(s) have no picking weight in {BLOCK} — nr")
@@ -367,7 +367,7 @@ def compute(run: CottonRun) -> CottonRun:
 
 def start(state: str, year: str, season: str, season_name: str, picking: int, ginning: str,
           prepared_by: str = "") -> CottonRun:
-    """7.1 Submit for cotton: plots, previous-year details fetched, every sheet computed and saved."""
+    """6.2 Submit for cotton: plots, previous-year details fetched, every sheet computed and saved."""
     if picking not in PICKINGS:
         raise ValueError("Select 2-picking or 4-picking")
     if (_f(ginning) or 0) <= 0:
@@ -378,7 +378,7 @@ def start(state: str, year: str, season: str, season_name: str, picking: int, gi
     pl, warn = plots(state, year, season, a, b, picking)
     v = defaults(state, year, season, season_name, a[0][:2], a + b, ginning, prepared_by)
     run = CottonRun(state, year, season, season_name, picking, a, b, pl, v, dict(v), warn)
-    from krishi_soft.modules.m07_estimates import cotton_book
+    from krishi_soft.modules.m06_estimates import cotton_book
     return cotton_book.save(compute(run))
 
 
@@ -392,7 +392,7 @@ def apply(run: CottonRun, values: dict[str, str], save_previous: bool = False) -
     run.values = {**run.values, **values}
     if save_previous:
         _save_previous(run)
-    from krishi_soft.modules.m07_estimates import cotton_book
+    from krishi_soft.modules.m06_estimates import cotton_book
     return cotton_book.save(compute(run))
 
 
@@ -418,7 +418,7 @@ def _save_previous(run: CottonRun) -> None:
     if changed(*[f"P:{k}" for k in PREV_COUNTS]):
         row.update({info.IA_PREFIX + k: v.get(f"P:{k}", "") for k in PREV_COUNTS})
     if row:
-        store.update_crop_rows(run.state, py, run.season_name, [{**_base(run, py), **row, "SOURCE": "entered in 7.1"}])
+        store.update_crop_rows(run.state, py, run.season_name, [{**_base(run, py), **row, "SOURCE": "entered in 6.2"}])
     for i in range(1, 6):
         y = v.get(f"YE{i}", "")
         if not info.YEAR_RE.match(y):
@@ -455,12 +455,12 @@ def save_rows(run: CottonRun) -> None:
            "SIG_CES": t["ces"]["result"], "PREPARED_BY": v.get("PREPARED_BY", ""),
            **{k: v.get(k, "") for k in DATES}, "CONF_REASONS": v.get("REASONS", ""),
            "CONF_REMARKS": v.get("REMARKS", ""), "METHOD": e["method"], "PICKING": run.picking,
-           "GINNING_RATIO": v.get("GR", ""), "SOURCE": "7.1 cotton",
+           "GINNING_RATIO": v.get("GR", ""), "SOURCE": "6.2 cotton",
            **{info.IA_PREFIX + k: c[k] for k in PREV_COUNTS}}
     store.update_crop_rows(run.state, run.year, run.season_name, [row])
     st = run.state_code
     ratios = {k: v[key] for key, k in (("CF", "CONVERSION_FACTOR"), ("DR", "DRIAGE_RATIO")) if v.get(key)}
-    if ratios:                                       # typed ratios kept for next time (as 7.1)
+    if ratios:                                       # typed ratios kept for next time (as 6.2)
         t = season_crops(run.state, run.year, run.season)
         names = dict(zip(t["CROPCODE"], zip(t["CROPNAME"], t["CROP_NM"])))
         codes = run.a_codes + run.b_codes
@@ -472,7 +472,7 @@ def save_rows(run: CottonRun) -> None:
 
 
 def last_ginning(state: str, year: str, season_name: str, season: str) -> tuple[str, str]:
-    """(ginning ratio, picking) of the latest cotton estimate of this or the previous year (7.1 pre-fills them)."""
+    """(ginning ratio, picking) of the latest cotton estimate of this or the previous year (6.2 pre-fills them)."""
     for y in (year, shift_label(year, -1)):
         rows = repo.load_cached(paths.all_est_values_file(state, y, season_name))
         if "GINNING_RATIO" not in rows.columns:

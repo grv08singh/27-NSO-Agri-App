@@ -246,3 +246,29 @@ def _write(t: Table, row: int | None, values: dict, now: datetime | None) -> Non
         t.df.at[row, cols[c]] = v
     t.df.at[row, cols[TIMESTAMP]] = stamp
     write_csv_atomic(t.df.fillna(""), t.path)
+
+
+# ---------------------------------------------------------------- delete rows (owner, 2026-12-04, F47)
+def _delete(t: Table, columns: list[str], key: list[str], picked: list[dict]) -> list[str]:
+    """Remove the picked rows (each a screen row with ROW and its key) from the file; nothing is removed when one of
+    them is no longer where it was shown. Returns the problems ([] = deleted)."""
+    rows = t.rows(columns)
+    errors = []
+    for r in picked:
+        errors += _moved(rows, int(r[ROW]), r, key)
+    if errors:
+        return errors[:1]
+    drop = {int(r[ROW]) for r in picked}
+    t.df = t.df.drop(index=[i for i in drop if i in t.df.index]).reset_index(drop=True)
+    write_csv_atomic(t.df.fillna(""), t.path)
+    return []
+
+
+def delete_districts(picked: list[dict]) -> list[str]:
+    """Delete rows of district_info.csv (screen rows of district_rows)."""
+    return _delete(load_districts(), DISTRICT_COLUMNS, ["STATE", "DIST", lookups.DIST_LGD], picked) if picked else []
+
+
+def delete_crops(picked: list[dict]) -> list[str]:
+    """Delete rows of crop_info.csv (screen rows of crop_rows)."""
+    return _delete(load_crops(), CROP_COLUMNS, CROP_KEY, picked) if picked else []

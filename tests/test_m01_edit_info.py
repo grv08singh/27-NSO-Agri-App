@@ -135,3 +135,38 @@ def test_crops_by_season(sandbox):
     assert len(ei.crop_rows("33", "01")) == 4 and ei.crop_rows("33", "4").empty
     assert len(ei.crop_rows("33")) == 4                                 # None: every season
     assert ei.new_crop("33", "04")["SEASON"] == "4"
+
+
+def test_delete_district_and_crop_rows(sandbox):
+    """F47: several rows deleted at once; nothing deleted when a row moved since it was shown."""
+    f = _districts(sandbox)
+    rows = ei.district_rows("33")
+    picked = [rows.iloc[0].to_dict(), rows.iloc[2].to_dict()]                 # THIRUVALLUR, KANYAKUMARI
+    lines = f.read_text(encoding="utf-8").splitlines()
+    f.write_text("\n".join([lines[0], lines[2], lines[1]] + lines[3:]) + "\n", encoding="utf-8")   # file changed
+    assert "press Submit again" in ei.delete_districts(picked)[0]
+    assert len(lookups.read_csv_str(f)) == 4                                   # nothing deleted
+    rows = ei.district_rows("33")
+    picked = [r for r in rows.to_dict("records") if r["DIST"] in ("01", "30")]
+    assert ei.delete_districts(picked) == []
+    d = lookups.read_csv_str(f)
+    assert d.DIST_NM.tolist() == ["DHARMAPURI", "KUPWARA"]
+    crops = ei.crop_rows("33", "1")
+    assert ei.delete_crops([r for r in crops.to_dict("records") if r["CROPCODE"] == "1211"]) == []
+    assert ei.crop_rows("33").CROPCODE.tolist() == ["0311", "1400"]
+
+
+def test_delete_master_lists_and_home_counts(sandbox):
+    from krishi_soft.core import repo
+    from krishi_soft.modules.m01_master_list import service as m01
+    (sandbox / "artifacts" / "a00_common_db" / "state_info.csv").write_text(
+        "STATE,STATENAME,SHORTSTATE,HOME_ORDER\n33,Tamil Nadu,TN,22\n34,Puducherry,PY,23\n", encoding="utf-8")
+    for state, n in (("Tamil Nadu", 3), ("Puducherry", 2)):
+        repo.save(pd.DataFrame({"UID": [f"u{i}" for i in range(n)]}), paths.masterlist_file(state, "2025-26"))
+    repo.save(pd.DataFrame({"UID": ["a"]}), paths.masterlist_file("Tamil Nadu", "2024-25"))
+    assert m01.masterlist_counts("2025-26") == {"states": 2, "with_ml": 2, "experiments": 6}   # all years counted
+    gone = m01.delete_master_lists(["Puducherry"], "2025-26")
+    assert [p.name for p in gone] == ["ML_2025-26.csv"] and not paths.masterlist_file("Puducherry", "2025-26").parent.exists()
+    assert repo.states_with_masterlist("2025-26") == ["Tamil Nadu"]
+    assert m01.masterlist_counts("2025-26") == {"states": 2, "with_ml": 1, "experiments": 4}
+    assert m01.delete_master_lists(["Puducherry"], "2025-26") == []           # nothing left to delete

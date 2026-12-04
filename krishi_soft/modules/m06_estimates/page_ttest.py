@@ -1,13 +1,13 @@
-"""7.3 T-test page: Season / Crop + Submit; tabs T-test Central, T-test State, T-test Pooled, each drawn as its
+"""6.4 T-test page: Season / Crop + Submit; tabs T-test Central, T-test State, T-test Pooled, each drawn as its
 sheet of the T-test workbooks (comb('c), comb('S), pool(p); ttest_sheets.py)."""
 from __future__ import annotations
 
 from tkinter import ttk
 
-from krishi_soft.core import paths
-from krishi_soft.modules.m07_estimates import ttest
-from krishi_soft.modules.m07_estimates.page_common import GROUP, Picker, get_ctx, set_ctx
-from krishi_soft.ui.components import open_folder, show_error, tile_button
+from krishi_soft.modules.m06_estimates import done, ttest
+from krishi_soft.modules.m06_estimates.page_common import (GROUP, Picker, get_ctx, open_estimates_folder, refuse_done,
+                                                           set_ctx)
+from krishi_soft.ui.components import show_error, tile_button
 from krishi_soft.ui.page_base import ModulePage
 from krishi_soft.ui.form_grid import FormSheet, ScrollFrame
 from krishi_soft.ui.scaling import px
@@ -16,9 +16,9 @@ TABS = ["Central", "State", "Pooled"]
 
 
 class TTestPage(ModulePage):
-    title = "Module 7.3 — T-test"
-    subtitle = ("Not for Cotton (cotton runs as a whole from 7.1).  "
-                "Combines the 7.1 estimates of the crop's varieties (single- or double-fold), pools Central and State, "
+    title = "Module 6.4 — T-test"
+    subtitle = ("Not for Cotton (cotton runs as a whole from 6.2).  "
+                "Combines the 6.2 estimates of the crop's varieties (single- or double-fold), pools Central and State, "
                 "and tests current vs previous year, vs CES and Central vs State (|t| > 1.96 = significant).")
 
     def __init__(self, master, app):
@@ -26,14 +26,14 @@ class TTestPage(ModulePage):
         self.res: ttest.TTestResult | None = None
         top = ttk.Frame(self)
         top.pack(fill="x")
-        self.picker = Picker(top, GROUP, with_samples=False, on_change=self._clear)
+        self.picker = Picker(top, GROUP, with_samples=False, on_change=self._clear,
+                             done_fn=lambda s, n, _sa, crops: done.ttest_done(self.state, self.year, s, n, crops))
         self.picker.pack(side="left", fill="y")
         acts = ttk.Frame(top)
         acts.pack(side="left", fill="y", padx=(16, 0))
         tile_button(acts, "Submit", self._submit, small=True).pack(anchor="w")
-        self.open_btn = ttk.Button(acts, text="Open estimates folder", state="disabled",
-                                   command=lambda: open_folder(paths.estimates_dir(self.state, self.year,
-                                                                                   self.picker.season()[1])))
+        self.open_btn = ttk.Button(acts, text="Open estimates folder",          # always enabled (F47)
+                                   command=lambda: open_estimates_folder(self.state, self.year, self.picker.season()[1]))
         self.open_btn.pack(anchor="w", pady=(10, 0))
         self.status = ttk.Label(self, style="Sub.TLabel", justify="left", wraplength=px(1100))
         self.status.pack(anchor="w", fill="x", pady=(8, 0))             # below the selection panel
@@ -80,6 +80,8 @@ class TTestPage(ModulePage):
         if not crop_cd:
             show_error("T-test", ValueError("Select a crop"))
             return
+        if refuse_done(self.picker, self.status, "The T-test is"):
+            return
         state, year = self.state, self.year
 
         def done(res, err):
@@ -102,8 +104,9 @@ class TTestPage(ModulePage):
             self.next_btn.configure(state="normal" if res.estimates else "disabled")
             first = next((i for i, n in enumerate(TABS) if n in res.estimates), 0)
             self.book.select(first)
+            self.picker.update_done()                    # the crop is done now (locked; F47)
         self.app.run_task("Running T-test…", lambda _p: ttest.run(state, year, season, season_name, crop_cd), done)
 
     def _to_confidential(self) -> None:
         set_ctx(self.app, season=self.res.season, season_name=self.res.season_name, crop_cd=self.res.crop_cd)
-        self.app.workspace.show_module("7.4")
+        self.app.workspace.show_module("6.5")

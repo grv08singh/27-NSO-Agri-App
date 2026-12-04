@@ -1,4 +1,4 @@
-"""Modules 3-6 on a small Master List + imported schedules written directly as CSVs."""
+"""Modules 3-5 and 6.1 (validation) on a small Master List + imported schedules written directly as CSVs."""
 import zipfile
 from datetime import date
 
@@ -10,8 +10,8 @@ from krishi_soft.core.uid import cropcode_from_exptid, ml_uid, schedule_uid
 from krishi_soft.modules.m03_control_register import service as m3
 from krishi_soft.modules.m04_nr import service as m4
 from krishi_soft.modules.m05_view_edit import service as m5
-from krishi_soft.modules.m06_validation import service as m6
-from krishi_soft.modules.m06_validation.rules import RuleContext, run_rules
+from krishi_soft.modules.m06_estimates import validation as m6
+from krishi_soft.modules.m06_estimates.validation_rules import RuleContext, run_rules
 
 from conftest import ml_row, rc7_row
 
@@ -191,7 +191,7 @@ def test_control_register_tables_saved_per_season(data):
     assert m3.generate(ST, YR, "crop", "4").saved == []                          # season not in the Master List
     assert list(repo.load_cached(crop[1]).columns[:2]) == ["CROPCODE", "CROPNAME"]
     assert crop[0].parent == paths.control_register_file(ST, YR).parent       # the "Open folder" folder
-    saved = m3.load_saved(ST, YR, "ro", "KHARIF")                              # shown on arrival, no rebuild
+    saved = m3.load_saved(ST, YR, "ro", "KHARIF")       # still readable; the page no longer shows it on arrival (F47)
     assert list(saved) == ["Central", "State"] and saved["Central"].equals(ro)
     assert m3.load_saved(ST, YR, "ro", "RABI") is None and m3.saved_on(ST, YR, "crop", "KHARIF") is not None
 
@@ -248,3 +248,22 @@ def test_validation_of_a_selection_leaves_other_seasons(data):
     assert "133010114008" in set(after.EXPTID) and len(after) == len(failed) + 1   # its failure still listed
     m6.validate(ST, YR)                                                            # a full run starts again
     assert "33_2026_4_1_1400_1_9_1" not in set(repo.load_cached(vfile).UID)
+
+
+def test_validated_crop_hidden_until_its_inputs_change(data):
+    """F47: a crop whose schedules all passed for a season + sample is not offered again until an input changes."""
+    sel = m6.Selection("1", "1", ("14",))
+    m6.validate(ST, YR, sel)                                       # EXPT 2 fails: the crop is not done
+    assert m6.validated_crops(ST, YR, "1", "1") == set()
+    m6.ignore_errors(ST, YR, ["33_2026_1_1_1400_1_1_2"], sel)      # now every schedule of the crop passes
+    assert m6.validated_crops(ST, YR, "1", "1") == {"14"}
+    assert m6.validated_crops(ST, YR, "1", "2") == set()           # another sample
+    b1 = repo.load_table(ST, YR, "Sch20Block1")
+    b1.loc[0, "SURVVILL"] = "Kanchipuram"                          # an input value changes (a new import, Module 5)
+    repo.save(b1, repo.schedule_table_file(ST, YR, "Sch20Block1"))
+    assert m6.validated_crops(ST, YR, "1", "1") == set()           # offered again
+    m6.validate(ST, YR, sel)
+    assert m6.validated_crops(ST, YR, "1", "1") == {"14"}
+    rc7 = repo.load_rc7(ST, YR)
+    repo.save(rc7.assign(TIMESTAMP="2026-12-31 10:00:00"), repo.schedule_table_file(ST, YR, "Sch20RC7"))
+    assert m6.validated_crops(ST, YR, "1", "1") == {"14"}           # re-imported with the same values: still done

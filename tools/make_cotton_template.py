@@ -2,7 +2,7 @@
 test-data/04_estimate/Cotton-4-picking/KH_4_Picking_Cotton_Estimate.xlsx (read only).
 
 The template keeps every sheet's layout, fonts, borders, fills, number formats, column widths, row heights and print
-set-up; Module 7 (cotton.py / cotton_book.py) fills in the values. Done once, so the app never loads the 24,000-formula
+set-up; Module 6 (cotton.py / cotton_book.py) fills in the values. Done once, so the app never loads the 24,000-formula
 helper sheet `cal`:
   - sheet `cal` and the defined names are removed (the app computes what `cal` did);
   - every formula cell is emptied (its style stays; the app writes the value);

@@ -1,4 +1,4 @@
-"""Write Module 7 pages to sheets of an .xlsx workbook (openpyxl), replacing a sheet of the same name.
+"""Write Module 6 pages to sheets of an .xlsx workbook (openpyxl), replacing a sheet of the same name.
 
 A page is a list of blocks:
     ("title", "INTERMEDIATE TABLE")

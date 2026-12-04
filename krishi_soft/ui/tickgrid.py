@@ -1,6 +1,8 @@
 """TickGrid: tick boxes (or, with single=True, radio buttons: one choice) in a grid of columns, a few rows visible,
 scrolling when there are more; items can be hidden (show_only) and the boxes locked (set_enabled). bulk=True adds
-'Select All' and 'Clear All' tick boxes above the items. Used by Modules 4, 6 and 7 (ui/selection_panel)."""
+'Select All' and 'Clear All' tick boxes above the items. Used by Modules 4, 6 and 7 (ui/selection_panel).
+set_locked(values): those items are done already (F47) — greyed, marked DONE_MARK, cannot be ticked; one that is ticked
+stays clickable until it is unticked, Select All skips them."""
 from __future__ import annotations
 
 import tkinter as tk
@@ -8,6 +10,8 @@ from tkinter import ttk
 
 from krishi_soft.ui.scaling import px
 from krishi_soft.ui.theme import P
+
+DONE_MARK = "  ✓ done"
 
 
 class TickGrid(ttk.Frame):
@@ -41,13 +45,16 @@ class TickGrid(ttk.Frame):
         self.choice = tk.StringVar(value="")                  # single: the chosen value ("" = none)
         self.vars: dict[str, tk.BooleanVar] = {}              # tick boxes (single: unused, kept empty)
         self.buttons: dict[str, ttk.Widget] = {}
+        self.texts: dict[str, str] = {}
         self.visible: list[str] = []
+        self.locked: set[str] = set()
+        self.enabled = True
 
     def set_items(self, items: list[tuple[str, str]], selected: bool = False) -> None:
         """items: (value, text). selected: tick them all (tick boxes only)."""
         for w in self.inner.winfo_children():
             w.destroy()
-        self.vars, self.buttons = {}, {}
+        self.vars, self.buttons, self.texts, self.locked = {}, {}, {}, set()
         self.choice.set("")
         for value, text in items:
             if self.single:
@@ -59,7 +66,9 @@ class TickGrid(ttk.Frame):
                                     command=self._changed)
                 self.vars[value] = v
             self.buttons[value] = b
+            self.texts[value] = text
         self.show_only(None)
+        self._apply_states()
 
     def show_only(self, values=None) -> None:
         """Show the items in `values` (None: all), in their order; hidden items are unticked."""
@@ -86,7 +95,22 @@ class TickGrid(ttk.Frame):
             self.vars[value].set(False)
 
     def set_enabled(self, on: bool) -> None:
-        for b in list(self.buttons.values()) + self.bulk_buttons:
+        self.enabled = on
+        for b in self.bulk_buttons:
+            b.configure(state="normal" if on else "disabled")
+        self._apply_states()
+
+    def set_locked(self, values) -> None:
+        """Mark items as done (F47): greyed with DONE_MARK, not tickable; a ticked one stays enabled until unticked."""
+        self.locked = {v for v in values if v in self.buttons}
+        for v, b in self.buttons.items():
+            b.configure(text=self.texts[v] + (DONE_MARK if v in self.locked else ""))
+        self._apply_states()
+
+    def _apply_states(self) -> None:
+        ticked = set(self.selected())
+        for v, b in self.buttons.items():
+            on = self.enabled and (v not in self.locked or v in ticked)
             b.configure(state="normal" if on else "disabled")
 
     def _fit(self) -> None:
@@ -111,13 +135,14 @@ class TickGrid(ttk.Frame):
     def _sync_bulk(self) -> None:
         """'Select All' is ticked while every shown item is ticked, 'Clear All' while none is."""
         ticked = self.selected()
-        self.all_var.set(bool(self.visible) and all(self.vars[v].get() for v in self.visible if v in self.vars))
+        free = [v for v in self.visible if v in self.vars and v not in self.locked]
+        self.all_var.set(bool(free) and all(self.vars[v].get() for v in free))
         self.none_var.set(not ticked)
 
     def _select_all_clicked(self) -> None:
         on = self.all_var.get()                        # ticked -> tick every shown item; unticked -> clear
         for v in self.visible:
-            self.vars[v].set(on)
+            self.vars[v].set(on and v not in self.locked)
         self._changed()
 
     def _clear_all_clicked(self) -> None:
@@ -127,6 +152,7 @@ class TickGrid(ttk.Frame):
 
     def _changed(self) -> None:
         self._sync_bulk()
+        self._apply_states()
         if self.on_change:
             self.on_change()
 
@@ -138,10 +164,16 @@ class TickGrid(ttk.Frame):
         return [k for k, v in self.vars.items() if v.get()]
 
     def select(self, values) -> None:
-        values = list(values)
+        """Tick these items (locked ones are skipped)."""
+        values = [v for v in values if v not in self.locked]
         if self.single:
             self.choice.set(next((v for v in values if v in self.buttons), ""))
         else:
             for k, v in self.vars.items():
                 v.set(k in set(values))
         self._sync_bulk()
+        self._apply_states()
+
+    def locked_selected(self) -> list[str]:
+        """Ticked items that are done (they cannot be run again)."""
+        return [v for v in self.selected() if v in self.locked]

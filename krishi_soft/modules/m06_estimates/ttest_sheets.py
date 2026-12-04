@@ -1,4 +1,4 @@
-"""7.3 T-test sheets laid out box by box as the T-test workbooks of test-data/04_estimate/T-test and Confidential
+"""6.4 T-test sheets laid out box by box as the T-test workbooks of test-data/04_estimate/T-test and Confidential
 (no tkinter): comb('c) / comb('S) of "1 Central.xlsx" / "2 State.xlsx" (single-fold) and "01 Central.xlsx" /
 "02 State.xlsx" (double-fold), pool(p) of the State workbooks. Columns A–M with the sheets' widths; the rows the
 single-fold sheets hide (title, varieties, area, combined yield / variance, S.E.) are hidden here too.

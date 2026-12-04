@@ -1,22 +1,22 @@
-"""7.1 Prepare Estimate page: Season | Sample(s) | Crop code(s) + Submit, then the ESTIMATE.accdb pages as tabs:
+"""6.2 Prepare Estimate page: Season | Sample(s) | Crop code(s) + Submit, then the ESTIMATE.accdb pages as tabs:
 Basic Data (BD) -> Area Sheet -> Intermediate Table -> Variance -> % S.E. -> Compiled Data, each with NEXT.
 
 Season: the first one selected on arrival. Crop codes (no Select All / Clear All): ticking a code shows only the codes
 of its 2-digit crop (not ticked); nothing ticked shows all again.
 Cotton: ticking a cotton crop code ticks all cotton codes and hides the other crops (and the other way round);
-2-picking / 4-picking and the Ginning Ratio must be given before Submit, which then runs the whole of Module 7
+2-picking / 4-picking and the Ginning Ratio must be given before Submit, which then runs the whole of Module 6
 for cotton (page_cotton.CottonView, both samples together)."""
 from __future__ import annotations
 
 import tkinter as tk
 from tkinter import ttk
 
-from krishi_soft.core import lookups, paths
-from krishi_soft.modules.m07_estimates import calc, cotton, data, prepare, selection
-from krishi_soft.modules.m07_estimates.page_cotton import CottonView
-from krishi_soft.modules.m07_estimates.page_common import (CODES, PageView, Picker, get_ctx, set_ctx,
-                                                           warn_not_validated)
-from krishi_soft.ui.components import open_folder, show_error
+from krishi_soft.core import lookups
+from krishi_soft.modules.m06_estimates import calc, cotton, data, done, prepare, selection
+from krishi_soft.modules.m06_estimates.page_cotton import CottonView
+from krishi_soft.modules.m06_estimates.page_common import (CODES, PageView, Picker, get_ctx, open_estimates_folder,
+                                                           refuse_done, set_ctx, warn_not_validated)
+from krishi_soft.ui.components import show_error
 from krishi_soft.ui.page_base import ModulePage
 from krishi_soft.ui.form_grid import Cell, GridTable, ScrollFrame
 from krishi_soft.ui.theme import FONT
@@ -28,10 +28,10 @@ AREA_HELP = ("White boxes are for entry.  merge dist code: code of the district 
 
 
 class PreparePage(ModulePage):
-    title = "Module 7.1 — Prepare Estimate"
+    title = "Module 6.2 — Prepare Estimate"
     subtitle = ("Yield, variance and standard error of one season, sample(s) and crop code(s) from the validated "
                 "schedules (method of ESTIMATE.accdb). Cotton: all its crop codes and samples together, 2- or "
-                "4-picking (the whole of Module 7). Kerala whole-year crops come later.")
+                "4-picking (the whole of Module 6). Kerala whole-year crops come later.")
 
     def __init__(self, master, app):
         super().__init__(master, app)
@@ -39,13 +39,13 @@ class PreparePage(ModulePage):
         self.outcome: prepare.Outcome | None = None
         top = ttk.Frame(self)
         top.pack(fill="x")
-        self.picker = Picker(top, CODES, with_samples=True, on_change=self._selection_changed)
+        self.picker = Picker(top, CODES, with_samples=True, on_change=self._selection_changed, done_fn=self._done_codes)
         self.picker.pack(side="left", fill="y")
         acts = ttk.Frame(top)
         acts.pack(side="left", fill="y", padx=(14, 0))
         self.submit_btn = ttk.Button(acts, text="Submit", style="Small.Tile.TButton", command=self._submit)
         self.submit_btn.pack(anchor="w", fill="x")
-        self.open_btn = ttk.Button(acts, text="Open estimates folder", state="disabled", command=self._open_folder)
+        self.open_btn = ttk.Button(acts, text="Open estimates folder", command=self._open_folder)   # always (F47)
         self.open_btn.pack(anchor="w", pady=(6, 0), fill="x")
         # cotton: picking method and ginning ratio (shown while cotton is ticked)
         self._top = top
@@ -60,7 +60,7 @@ class PreparePage(ModulePage):
         self.ginning.pack(side="left")
         self.ginning.bind("<KeyRelease>", lambda _e: self._update_submit())
         ttk.Label(self.cotton_box, style="Card.TLabel", text="(both are needed before Submit; Submit runs the whole "
-                  "of Module 7 for cotton)").pack(side="left", padx=(16, 0))
+                  "of Module 6 for cotton)").pack(side="left", padx=(16, 0))
         self._ticked: set[str] = set()
         self._shown = None
         self._cotton_cache: dict[tuple, tuple[list[str], list[str]]] = {}
@@ -215,7 +215,7 @@ class PreparePage(ModulePage):
         if self.cotton_mode and not self.cotton_view.run:
             self.status.configure(style="Sub.TLabel", text=(
                 "Cotton: all cotton crop codes and both samples together. Choose 2-picking or 4-picking and enter "
-                "the Ginning Ratio, then Submit (runs the whole of Module 7 for cotton)."))
+                "the Ginning Ratio, then Submit (runs the whole of Module 6 for cotton)."))
 
     def _submit_cotton(self) -> None:
         code, name = self.picker.season()
@@ -229,7 +229,7 @@ class PreparePage(ModulePage):
             self.cotton_view.show(run)
             self.open_btn.configure(state="normal")
             self.cotton_done(run)
-        self.app.run_task("Cotton estimate (Module 7)…",
+        self.app.run_task("Cotton estimate (Module 6)…",
                           lambda _p: cotton.start(state, year, code, name, picking, gr), done)
 
     def cotton_done(self, run) -> None:
@@ -278,23 +278,31 @@ class PreparePage(ModulePage):
         return selection.make_selection(code, name, self.picker.samples(), self.picker.crops())
 
     def _open_folder(self) -> None:
-        open_folder(paths.estimates_dir(self.state, self.year, self._selection().season_name))
+        open_estimates_folder(self.state, self.year, self.picker.season()[1])
+
+    def _done_codes(self, season, season_name, samples, codes) -> set[str]:
+        """Crop codes estimated already for these samples, validated data unchanged (F47); cotton runs apart."""
+        cot = self._cotton_codes() if season else set()
+        return done.prepared_codes(self.state, self.year, season, season_name, samples,
+                                   [c for c in codes if c not in cot])
 
     # ---------------------------------------------------------------- Submit -> BD + Area Sheet
     def _submit(self) -> None:
         if self.cotton_mode:
             self._submit_cotton()
             return
+        if refuse_done(self.picker, self.status, "The estimate is"):
+            return
         sel = self._selection()
         state, year = self.state, self.year
 
-        def done(prep, err):
+        def finished(prep, err):
             if err:
                 if not warn_not_validated(err, self.status):
                     show_error("Prepare Estimate", err)
                 return
             self._show_prepared(prep)
-        self.app.run_task("Loading experiments…", lambda _p: prepare.prepare(state, year, sel), done)
+        self.app.run_task("Loading experiments…", lambda _p: prepare.prepare(state, year, sel), finished)
 
     def _show_prepared(self, prep: prepare.Prepared) -> None:
         self._clear()
@@ -376,7 +384,7 @@ class PreparePage(ModulePage):
         ratios = self._ratios()
         by = self.prepared_by.get().strip()
 
-        def done(out, err):
+        def finished(out, err):
             if err:
                 show_error("Calculate estimate", err)
                 return
@@ -396,11 +404,12 @@ class PreparePage(ModulePage):
                                         ("\n" + "\n".join(prep.warnings) if prep.warnings else "")))
             self._goto(prepare.INTER)
             self.next_btn.configure(state="normal")
+            self.picker.update_done()                    # these codes are now done (locked; F47)
         self.app.run_task("Calculating estimate…",
-                          lambda _p: prepare.calculate(state, year, prep, sheet, ratios, by), done)
+                          lambda _p: prepare.calculate(state, year, prep, sheet, ratios, by), finished)
 
     def _to_information(self) -> None:
         sel = self.prep.sel
         set_ctx(self.app, season=sel.season, season_name=sel.season_name, samples=list(sel.samples),
                 crops=list(sel.crops), crop_cd=sel.crop_cd)
-        self.app.workspace.show_module("7.2")
+        self.app.workspace.show_module("6.3")

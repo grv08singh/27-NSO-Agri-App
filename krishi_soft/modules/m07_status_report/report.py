@@ -1,11 +1,13 @@
-"""8.2 Tables and 8.3 Annexures (README Module 8.2 / 8.3, §8 F35).
+"""7.2 Tables and 7.3 Annexures (README Module 7.2 / 7.3, §8 F35).
 
 Both evaluate the reference workbooks' formulas (report_model) on the State Details books built from RC7.csv
 (inputs) and write every formula cell's value into the layout template (fonts, borders, merges, widths and print
 set-up of the reference sheets):
   Tables.xlsx     RC7-Y1 ... RC7-Y7, Tab 8 / 9 / 10, RC7-Y11 ... RC7-Y13, Table Y-8(I) / Y-9(I) / Y-10(I)
-  Annexures.xlsx  Annex-XIX ... Annex-XXIV, + Annex-XXV: ICS (Central / State / Pooled-Combined) and CES yield and
-                  %SE of the latest five years from Module 7's All_Crops.csv (in Excel typed by hand).
+  Annexures.xlsx  Annex-XVI / XVII / XVIII typed on the 7.3 page (annex_manual.py, F54), Annex-XIX ... Annex-XXIV,
+                  + Annex-XXV: ICS (Central / State / Pooled-Combined) and CES yield and
+                  %SE of the latest five years from each year's All_Crops.csv (in Excel typed by hand; here
+                  filled in / corrected on the 7.3 page first and saved there — yields.py, F52).
 """
 from __future__ import annotations
 
@@ -19,17 +21,18 @@ from krishi_soft.core import paths
 from krishi_soft.core.codes import clean, pad
 from krishi_soft.core.xlcalc import Engine, XLError
 from krishi_soft.core.years import shift_label
-from krishi_soft.modules.m07_estimates import store
-from krishi_soft.modules.m08_status_report import inputs, report_model
+from krishi_soft.modules.m06_estimates import store
+from krishi_soft.modules.m06_estimates.info import with_se
+from krishi_soft.modules.m07_status_report import annex_manual, inputs, report_model
 
-YIELD_SHEET = "Annex-XXV"                     # the ICS vs CES yield table (input of 8.4 Charts)
+YIELD_SHEET = "Annex-XXV"                     # the ICS vs CES yield table (input of 7.4 Charts)
 YEARS = 5
 # Annex-XXV: crop i (0-based) of a block starts at row first + 3 i (Central, State, Pooled); year k of the 5 years
 # (0 = selected year, going back) is block k // 2, left (C..G) for even k, right (H..L) for odd k.
 YIELD_BLOCKS = [11, 57, 103]
 YIELD_SIDES = [3, 8]                          # columns C and H: ICS yield, %SE, CES yield, %SE, delta %
 SAMPLES = ["Central", "State", "Pooled"]
-CREDIT = "developed by"                       # a cell with this text is emptied in every Module 8 workbook (F38)
+CREDIT = "developed by"                       # a cell with this text is emptied in every Module 7 workbook (F38)
 
 
 @dataclass
@@ -37,6 +40,7 @@ class Report:
     path: Path
     sheets: list[str]                         # sheet titles of the saved workbook (nothing is shown on screen)
     warnings: list[str] = field(default_factory=list)
+    saved: int = 0                            # 7.3: yields typed on the page and saved before this run (F52)
 
 
 def _cell_value(v):
@@ -126,7 +130,7 @@ def generate_tables(state: str, year: str, season: str) -> Report:
     return Report(path, wb.sheetnames, warnings)
 
 
-# ---------------------------------------------------------------- Annex-XXV (Module 7 yields)
+# ---------------------------------------------------------------- Annex-XXV (Module 6 yields)
 def _number(v) -> float | None:
     try:
         x = float(clean(v))
@@ -188,7 +192,14 @@ def generate_annexures(state: str, year: str, season: str) -> Report:
     _fill(eng, wb, "annexures")
     rows = yield_rows(state, year, ctx)
     if not fill_yields(wb[YIELD_SHEET], rows, len(ctx.crops)):
-        warnings.append(f"{YIELD_SHEET}: no estimates in Module 7 (All_Crops.csv) for {ctx.season_name} "
+        warnings.append(f"{YIELD_SHEET}: no estimates in Module 6 (All_Crops.csv) for {ctx.season_name} "
                         f"{shift_label(year, -(YEARS - 1))} to {year} — the yields are empty.")
+    ces = {}                                          # Annex-XVII: the CES yield (% S.E.) of this and the previous year
+    for y in (year, shift_label(year, -1)):
+        df = store.all_crops(state, y, ctx.season_name)
+        for c in ctx.crops:
+            if not df.empty:
+                ces[(pad(str(c.code), 2), y)] = with_se(*store.ces_of(df, ctx.season, pad(str(c.code), 2), "Pooled"))
+    warnings += annex_manual.fill(wb, ctx, annex_manual.load(state, year, season, ctx), ces)
     path = _save(wb, paths.annexures_file(state, year, ctx.season_name))
     return Report(path, wb.sheetnames, warnings)

@@ -1,19 +1,19 @@
-"""Build the Module 8 status-report resources from the owner's reference workbooks (read only):
+"""Build the Module 7 status-report resources from the owner's reference workbooks (read only):
 test-data/05_annexures/TAMILNADU(RB)-(D)Bilingual/
 
   resources/status_report_model.json.gz   formulas of every sheet in the chain RC7 -> tables / annexures
-  resources/status_tables_template.xlsx    layout of Tables.xlsx    (8.2)
-  resources/status_annexures_template.xlsx layout of Annexures.xlsx (8.3)
+  resources/status_tables_template.xlsx    layout of Tables.xlsx    (7.2)
+  resources/status_annexures_template.xlsx layout of Annexures.xlsx (7.3)
 
-The chain in Excel (README Module 8, §8 F35):
-  CY / PY State Details (RC-7 data, Crops)            -> inputs; Module 8 builds them from RC7.csv + Master List
+The chain in Excel (README Module 7, §8 F35):
+  CY / PY State Details (RC-7 data, Crops)            -> inputs; Module 7 builds them from RC7.csv + Master List
   RC-7 Tables CYS-1 / CYS-2 / PYS-1 / PYS-2           -> Basicdata, yield, villages, Stdev, %se, Table-Yn(o)
   7RC-7 TY-series                                     -> Basicdata, cal, Table Y-8(I) / Y-9(I) / Y-10(I)
   RC-7 TAnnex                                         -> Crops CY / PY, Annex-19 ... Annex-24
   1Tables S-1 (RC7-Y1 ... RC7-Y13), 1Tables 8,9,10-Y (Tab 8 / 9 / 10), 1Annexures(Bi) (year, Annex-XIX ... XXIV)
 
 Kept as formulas: every sheet except the big row-by-row helper sheets (Basicdata, yield, villages, Stdev, %se, cal,
-BD CY / BD PY); of those only the heading rows and the first data row are kept, and Module 8 computes them natively
+BD CY / BD PY); of those only the heading rows and the first data row are kept, and Module 7 computes them natively
 (status_sheets.py). The workbooks' own links ([n]Sheet!A1) are kept with a table n -> book alias.
 
 Templates: the output sheets copied cell by cell (values, fonts, borders, fills, number formats, alignment, merged
@@ -50,7 +50,7 @@ RC7_TABLE_HEAVY = ["Basicdata", "yield", "villages", "Stdev", "%se"]
 CREDIT = "developed by"                     # cells with this text are dropped from the templates
 
 BOOKS = {      # alias: (file, formula sheets, heavy sheets)
-    "SD_CY": ("CY State Details & Capital-N.xlsx", [], []),                  # inputs: built by Module 8
+    "SD_CY": ("CY State Details & Capital-N.xlsx", [], []),                  # inputs: built by Module 7
     "SD_PY": ("PY State Details & Capital-N .xlsx", [], []),
     "CY1": ("RC-7 Tables CYS-1.xlsx", ["Crops"] + TABLES, RC7_TABLE_HEAVY),
     "CY2": ("RC-7 Tables CYS-2.xlsx", ["Crops"] + TABLES, RC7_TABLE_HEAVY),
@@ -75,7 +75,10 @@ TABLES_OUT = ([("TS1", f"RC7-Y{n}", f"RC7-Y{n}") for n in (1, 2, 3, 4, 5, 6, 7)]
               + [("TS1", f"RC7-Y{n}", f"RC7-Y{n}") for n in (11, 12, 13)]
               + [("TY", t, t) for t in ("Table Y-8(I)", "Table Y-9(I)", "Table Y-10(I)")])
 ANNEX_OUT = ([("ANX", s, s) for s in ("Annex-XIX", "Annex-XX", "Annex-XXI", "Annex-XXII", "Annex-XXIII", "Annex-XXIV")]
-             + [("ANX", "Annex-XXV(S1)", "Annex-XXV")])     # ICS vs CES yields: values from Module 7 (8.3)
+             + [("ANX", "Annex-XXV(S1)", "Annex-XXV")])     # ICS vs CES yields: values from Module 6 (7.3)
+# Annexures filled by hand from outside data: layout only (no formulas in the model); the app writes the headings and
+# the values typed on the 7.3 page (annex_manual.py; owner, 2026-12-04, F54). Saved before Annex-XIX.
+MANUAL_OUT = [("ANX", s, s) for s in ("Annex-XVI", "Annex-XVII", "Annex-XVIII")]
 
 
 def links_of(path: Path) -> dict[str, str]:
@@ -226,7 +229,7 @@ def main() -> None:
         json.dump(model, fh, ensure_ascii=False, separators=(",", ":"))
     print("model", out, out.stat().st_size // 1024, "KB")
     build_template(TABLES_OUT, paths.status_tables_template())
-    build_template(ANNEX_OUT, paths.status_annexures_template())
+    build_template(MANUAL_OUT + ANNEX_OUT, paths.status_annexures_template())
 
 
 if __name__ == "__main__":

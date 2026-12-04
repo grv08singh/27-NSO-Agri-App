@@ -357,3 +357,32 @@ def _save_errors(rep: RunReport, checked: set[tuple[str, str]], state_info) -> l
                             + ", ".join(str(p) for p in written))
     return written
 
+
+
+# ---------------------------------------------------------------- Home: counts and delete (owner, 2026-12-04, F47)
+def masterlist_counts(year: str) -> dict[str, int]:
+    """For the Home cards: states (rows of state_info.csv), states with a Master List for the year, and experiments
+    = rows of every Master List imported (all states, all years)."""
+    files = sorted(paths.masterlist_root().glob(paths.masterlist_glob())) if paths.masterlist_root().exists() else []
+    return {"states": len(lookups.load_state_info()),
+            "with_ml": len(repo.states_with_masterlist(year)) if year else 0,
+            "experiments": sum(len(repo.load_cached(f)) for f in files)}
+
+
+def delete_master_lists(states: list[str], year: str) -> list[Path]:
+    """Delete <State>/ML_<year>.csv of each state (the state folder too when nothing is left in it). Schedules,
+    estimates and reports of the state are kept. Returns the files deleted."""
+    removed = []
+    for state in states:
+        f = paths.masterlist_file(state, year)
+        if not f.exists():
+            continue
+        f.unlink()
+        repo._cache.pop(f, None)
+        removed.append(f)
+        log.info("Master List deleted: %s", f)
+        try:
+            f.parent.rmdir()                       # only when empty
+        except OSError:
+            pass
+    return removed

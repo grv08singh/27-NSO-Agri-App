@@ -44,9 +44,12 @@ def _fatal(err: BaseException) -> None:
 def main() -> None:
     _sharp_on_high_dpi()
     try:
+        from krishi_soft.core import paths
         from krishi_soft.core.log import get_logger
         from krishi_soft.ui.main_window import MainWindow
         get_logger().info("Krishi-Soft started")
+        for msg in paths.migrate_renamed_folders():          # output folders renamed in F50
+            (get_logger().warning if msg.startswith("WARNING") else get_logger().info)(msg)
         scale = os.environ.get("KRISHI_SCALE")             # optional: force the UI scale (e.g. 0.8)
         app = MainWindow(float(scale) if scale else None)
     except Exception as e:

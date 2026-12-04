@@ -307,7 +307,7 @@ def add_missing_crops(found: pd.DataFrame) -> InfoUpdate:
     return _merge_info(paths.crop_info_file(), CROP_INFO_COLUMNS, _crop_key_of, new)
 
 
-RATIO_COLUMNS = ["DRIAGE_RATIO", "RECOVERY_RATIO", "CONVERSION_FACTOR"]    # used by Module 7.1
+RATIO_COLUMNS = ["DRIAGE_RATIO", "RECOVERY_RATIO", "CONVERSION_FACTOR"]    # used by Module 6.2
 
 
 def set_crop_values(updates: dict[CropKey, dict[str, str]], base: dict[CropKey, dict] | None = None) -> int:

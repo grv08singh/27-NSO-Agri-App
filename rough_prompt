@@ -9,7 +9,71 @@ Checks to perform manually:
 
 
 
-beautify the UI of whole app using glossy theme based on agricultural pastel color palette.
+
+On Annexures home page, the current screen gives option to enter values in Annexure XXV only. provide 4 tabs on the screen to enter values in annexures XVI, XVII, XVIII and XXV. All annexures are prepared manually from external data. also, save their values in csv files for future reference, so that values are not required to be entered by the user next year, the data gets picked up from the saved csv files in artifacts for annexures.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+In "Charts" module, if a crop doesn't have any data currently, the charts are not prepared. Provide the functionality on the screen to enter the 5 year yield estimate data for all the 2-digit cropcode existing in the MasterList. Once user enters these values, do the necessary execution of chart preparing code. also save the 5-year yield data in the corresponding csv files for reference, so that, next time the data can be picked from these files in Estimate Preparation and Status report Modules.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Completely move "Validate Schedules" module to first sub-module of "Crop Estimates". Accordingly number all the modules and submodules after it. Change any code accordingly.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+beautify the UI of whole app using glossy/glass theme based on agricultural pastel color palette.
 
 on the home page of every module or sub-module, remove the description text from the window.
 

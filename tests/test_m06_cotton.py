@@ -1,4 +1,4 @@
-"""Module 7 for cotton. Expected numbers come from test-data/04_estimate/Cotton-4-picking/
+"""Module 6 for cotton. Expected numbers come from test-data/04_estimate/Cotton-4-picking/
 KH_4_Picking_Cotton_Estimate.xlsx (its BD data and the cached results of its sheets Cotton and info(p))."""
 import shutil
 
@@ -8,7 +8,7 @@ from openpyxl import load_workbook
 
 from krishi_soft.core import paths, repo
 from krishi_soft.core.uid import ml_uid
-from krishi_soft.modules.m07_estimates import cotton, cotton_book, selection, store
+from krishi_soft.modules.m06_estimates import cotton, cotton_book, selection, store
 
 from conftest import REPO_ROOT, ml_row, rc7_row
 
@@ -110,7 +110,7 @@ def cotton_data(sandbox):
     first_a = ml.index[ml["CROPCODE"] == "1211"][0]
     rc7.loc[first_a, "STAGIN"] = "3"                                       # one lost A plot
     repo.save(rc7, repo.schedule_table_file(ST, YR, "Sch20RC7"))
-    repo.save(rc7, repo.schedule_table_file(ST, YR, "Sch20RC7", stage="validated"))       # Module 6: all passed
+    repo.save(rc7, repo.schedule_table_file(ST, YR, "Sch20RC7", stage="validated"))       # Module 6.1: all passed
     picks = []
     for k, (u, ok) in enumerate(zip(ml["UID"], cot)):
         if not ok or u == ml.at[first_a, "UID"]:

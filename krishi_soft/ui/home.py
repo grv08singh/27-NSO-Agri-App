@@ -1,5 +1,6 @@
-"""Home page: farm banner, Year dropdown, the Module 1 boxes (Import Master List, Edit Districts, Edit Crops — the
-two editors open in their own window), 4 x 6 grid of state tiles.
+"""Home page: farm banner, Year dropdown, the Module 1 boxes (Import Master List with Delete Master List, Edit
+Districts, Edit Crops — the two editors open in their own window), two count cards ("x/y states with ML",
+"z experiments"; F47), 4 x 6 grid of state tiles.
 
 The tile grid takes TILE_AREA (70 %) of the width and height left for it, at its top left; a long state name wraps inside its
 tile and the tiles' font is the largest that fits every name (fit_tile_font), so it follows the Windows scaling, the
@@ -7,11 +8,12 @@ screen resolution and the window size."""
 from __future__ import annotations
 
 from tkinter import font as tkfont
-from tkinter import ttk
+from tkinter import messagebox, ttk
 
 from krishi_soft.core import lookups, repo
 from krishi_soft.core.paths import import_masterlist_dir, safe_name
 from krishi_soft.modules.m01_master_list import service as m01
+from krishi_soft.modules.m01_master_list.page_delete import DeleteMasterListDialog
 from krishi_soft.modules.m01_master_list.page_edit import CropsPage, DistrictsPage, open_editor
 from krishi_soft.ui.components import card, open_folder, report_dialog, show_error, tile_button
 from krishi_soft.ui.theme import FONT, FieldBanner
@@ -78,16 +80,27 @@ class HomeFrame(ttk.Frame):
         # Module 1: three boxes right of the year card, each as wide as its title and buttons, no description
         # (owner, 2026-12-02 F45, 2026-12-03 F46)
         imp = self._box(top, "Import Master List")
-        tile_button(imp, "Import Master List", self._import, small=True).pack(side="left")
-        ttk.Button(imp, text="Open input folder",
-                   command=lambda: open_folder(import_masterlist_dir(), create=True)).pack(side="left", padx=(px(10), 0))
+        tile_button(imp, "Import Master List", self._import, small=True).pack(side="left", anchor="s")
+        side = ttk.Frame(imp, style="CardInner.TFrame")                 # the two small buttons stacked: box stays narrow
+        side.pack(side="left", padx=(px(10), 0))
+        ttk.Button(side, text="Open input folder",
+                   command=lambda: open_folder(import_masterlist_dir(), create=True)).pack(fill="x")
+        self.delete_btn = ttk.Button(side, text="Delete Master List…", style="Danger.TButton",
+                                     command=self._delete_masterlists)
+        self.delete_btn.pack(fill="x", pady=(px(4), 0))
         dist = self._box(top, "Edit Districts")
         tile_button(dist, "Edit Districts", lambda: open_editor(self, DistrictsPage), small=True).pack(side="left")
         crop = self._box(top, "Edit Crops")
         tile_button(crop, "Edit Crops", lambda: open_editor(self, CropsPage), small=True).pack(side="left")
 
+        # two count cards just above the state tiles (owner, 2026-12-04, F47)
+        stats = ttk.Frame(body)
+        stats.pack(fill="x", pady=(px(16), 0))
+        self.stat_states = self._stat(stats, "states with ML")
+        self.stat_expts = self._stat(stats, "experiments")
+
         head = ttk.Frame(body)
-        head.pack(fill="x", pady=(px(20), px(6)))
+        head.pack(fill="x", pady=(px(14), px(6)))
         ttk.Label(head, text="Select a State", style="Section.TLabel").pack(side="left")
         self.grid_hint = ttk.Label(head, style="Sub.TLabel")
         self.grid_hint.pack(side="left", padx=12)
@@ -122,6 +135,29 @@ class HomeFrame(ttk.Frame):
         row.pack(anchor="w", side="bottom")
         return row
 
+    @staticmethod
+    def _stat(row: ttk.Frame, caption: str) -> ttk.Label:
+        """A count card: a large number and its caption on one line; returns the number's label."""
+        c = card(row, padding=(16, 8))
+        c.pack(side="left", padx=(0, px(16)))
+        value = ttk.Label(c, style="StatValue.TLabel", text="—")
+        value.pack(side="left")
+        ttk.Label(c, text=caption, style="StatCaption.TLabel").pack(side="left", padx=(px(8), 0), anchor="s",
+                                                                    pady=(0, px(4)))
+        return value
+
+    def _delete_masterlists(self) -> None:
+        year = self.app.ctx.year
+        if not year:
+            messagebox.showinfo("Delete Master List", "No Master List has been imported yet.", parent=self)
+            return
+
+        def deleted(removed):
+            self.refresh()
+            self.app.refresh_context()
+            messagebox.showinfo("Delete Master List", f"Deleted {len(removed)} Master List(s) of {year}.", parent=self)
+        DeleteMasterListDialog(self, year, on_deleted=deleted)
+
     def _import(self) -> None:
         def done(rep, err):
             if err:
@@ -148,6 +184,9 @@ class HomeFrame(ttk.Frame):
         if years:
             if self.app.ctx.year not in years:
                 self.app.ctx.set(year=years[-1])
+        elif self.app.ctx.year:                              # every Master List deleted
+            self.app.ctx.set(year="", state="")
+        if years:
             self.year_box.set(self.app.ctx.year)
             self.year_hint.configure(text=f"{len(years)} year(s) available")
         else:
@@ -178,3 +217,7 @@ class HomeFrame(ttk.Frame):
         year = self.app.ctx.year
         self.grid_hint.configure(text=f"{active} state(s) have a Master List for {year}" if year
                                  else "Import a Master List to activate the state tiles")
+        n = m01.masterlist_counts(year)
+        self.stat_states.configure(text=f"{n['with_ml']}/{n['states']}")
+        self.stat_expts.configure(text=f"{n['experiments']:,}")
+        self.delete_btn.configure(state="normal" if n["with_ml"] else "disabled")

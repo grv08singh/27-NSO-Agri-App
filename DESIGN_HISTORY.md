@@ -1260,3 +1260,255 @@ tests `test_m01_edit_info.py` (`test_crops_by_season`); README.
 **Verification**: 77 tests pass. Screenshots on the real files (read only, checksums unchanged): Home at 1100 x 760
 and 1400 x 900 (boxes tight, no scroll bar); Edit Crops, Tamil Nadu → seasons `1 — KHARIF`, `4 — RABI`, Submit
 disabled until a season is picked, SEASON 4 → 18 rows, a new row prefilled with SEASON 4.
+
+## 2026-12-04 — Glass / pastel theme, Home cards, deletes, done crops not offered again (F47)
+
+**Request** (owner): glossy / glass theme on an agricultural pastel palette for the whole app; no description text
+on any page; above the state tiles the cards *x/y states with ML* and *z experiments*; on Home delete the Master
+List of one or several states for the chosen year; delete one or several rows in 1.2 / 1.3; Module 2 shows the
+schedules already imported on arrival; Module 3 does not show its saved register on arrival; Module 5 *View
+Schedule* always fully visible; Module 6 does not offer again a crop validated for a season + sample until its
+inputs change; 7.1 – 7.4 lock a crop whose output is there until their inputs (validated data / 7.1 output / 7.3
+output) change; *Open Estimates Folder* always enabled, creating the folder.
+
+**Design** (README §5, §5.1, Modules 1.2, 1.3, 2, 3, 5, 6, 7; §8 F47)
+- Theme: new pastel palette `P`; rounded images built pixel by pixel (`theme._rounded`, anti-aliased, 9-slice
+  ttk image elements, no image files): frosted glass cards with sheen and soft shadow (`Glass.card`), glossy
+  buttons `Gloss.leaf / glass / wheat / clay / tile` with hover, pressed and disabled images; the sidebar items
+  keep clam's flat layout; pastel banner with a glass title panel on Home. `ModulePage` shows the title only.
+- Home: stat cards from `m01.service.masterlist_counts(year)` (y = state_info rows, x = states with
+  `ML_<year>.csv`, z = rows of every Master List of all years); *Delete Master List…* → `page_delete.DeleteMasterListDialog`
+  (tick boxes, confirmation) → `service.delete_master_lists(states, year)` (only the ML files; empty folder removed).
+- 1.2 / 1.3: multi-row selection, *Delete selected rows* → `edit_info.delete_districts / delete_crops` (refused
+  when a row moved since shown); the form is cleared while several rows are selected.
+- Module 2: `service.imported_schedules`, `last_import`; table under the report, reloaded on arrival / after import.
+  Module 3: no `load_saved` on arrival (service kept). Module 5: `FitScroll.footer_frame` + `ModulePage.footer()`,
+  a bar under the scrolled area holding *View Schedule*.
+- Done crops: `core/done_log.py` (`signature` = MD5 of the input rows, write-time columns dropped, sorted;
+  `record / forget / done`, output file + sheet names checked through `xl/workbook.xml`), `done_log.csv`
+  (`[files] done_log`, `paths.validation_done_file`, `estimates_done_file`). Module 6 records crops whose
+  schedules all passed and hides them (note lists them); `m07_estimates/done.py` gives each step its fingerprint
+  and keys (7.1 season + samples + code; 7.2 season + samples + CROP_CD; 7.3 / 7.4 season + CROP_CD); `TickGrid.set_locked`
+  greys locked crops with *✓ done*; Submit refuses a locked crop still ticked; cotton not locked.
+- `page_common.open_estimates_folder` creates the season (or year) folder and opens it; button always enabled.
+
+**Files** `krishi_soft/ui/theme.py`, `ui/home.py`, `ui/main_window.py`, `ui/page_base.py`, `ui/scroll.py`,
+`ui/tickgrid.py`, `core/done_log.py` (new), `core/paths.py`, `config.toml`, `modules/m01_master_list/service.py`,
+`edit_info.py`, `page_edit.py`, `page_delete.py` (new), `m02_import_schedules/service.py`, `page.py`,
+`m03_control_register/page.py`, `m05_view_edit/page.py`, `m06_validation/service.py`, `page.py`,
+`m07_estimates/done.py` (new), `prepare.py`, `info.py`, `ttest.py`, `confidential.py`, `page_common.py`,
+`page_prepare.py`, `page_info.py`, `page_ttest.py`, `page_confidential.py`; tests `test_done_log.py` (new),
+`test_m01_edit_info.py`, `test_m02_import_schedules.py`, `test_m03_to_m06.py`, `test_m07_estimates.py`; README.
+
+**Verification**: 84 tests pass. Screenshots on the real files (read only; no file under `artifacts/` written by
+the runs) at 100 %, 125 % and 150 % scaling: Home (stat cards 22/22 and 37,695), the delete dialog, the Edit
+Districts window with two rows selected, Modules 2, 3, 5 (button inside a 1100 × 700 window at every scale), 6,
+7.1 – 7.4. TickGrid locking checked in a Tk window (locked untickable, ticked-locked can be unticked, Select All
+skips locked).
+
+## 2026-12-04 — Glossy theme made quick (F48)
+
+**Request** (owner): check whether the glossy / glass theme made the app laggy; replace it with a glossy theme that
+responds quickly, or else go back to the simple theme.
+
+**Finding** (`bench.py` in the session scratchpad: start-up, Home / Module 6 / 7.1 window resizes, page switches,
+full repaint; real files, read only; 1400 × 900, scale 1.0): the F47 theme was far slower than the simple theme it
+replaced — start-up 6.2 s vs 1.2 s, Home resize 9.6 s vs 0.24 s, Module 6 resize 5.7 s vs 0.31 s, page switch
+241 ms vs 26 ms. Cause: a ttk image element stretches by repeating its middle slice (`Ttk_Fill` tiles it); the gloss
+images had a 2–4 px middle, so every card / tile repaint made thousands of draws of a photo image with
+transparency. The images were also built pixel by pixel in Python.
+
+**Design** (README §5.1, §8 F48): same look and palette; `theme._rounded(root, side, top, bottom, radius, …)` makes
+an image whose gloss band and rounded rim lie in the fixed borders and whose middle is one flat `MIDDLE = 256` px
+block — a widget is painted with a handful of draws. Rows are filled with one `put` per run of pixels (only the
+rounded sides per pixel). The elements get `width` / `height` = their borders, so the large image does not become
+the widgets' minimum size. Gloss band = top border (`px(12)`).
+
+**Result**: start-up 1.25 s (simple 1.12 s), page switch 26 ms (25), full repaint 91 ms (87), resizes 0.31–0.36 s
+(0.24–0.32 s); at 150 % equal to the simple theme within noise. Screenshots unchanged in look; Module 5 button
+still visible.
+
+**Files** `krishi_soft/ui/theme.py`; README; DESIGN_HISTORY.
+
+## 2026-12-04 — Validate Schedules becomes sub-module 6.1 of Crop Estimates; modules renumbered (F49)
+
+**Request** (owner): move *Validate Schedules* completely to the first sub-module of *Crop Estimates*, number the
+modules and sub-modules after it accordingly, and change the code to match.
+
+**Design** (README §2, §3, §5, Module 6, Module 7, §8 F49, §9)
+- Workspace (`registry.py`): 2 – 5 unchanged; **6 Crop Estimates** = 6.1 Validate Schedules, 6.2 Prepare
+  Estimate, 6.3 Information Accompanying, 6.4 T-test, 6.5 Confidential Sheet; **7 Status Report** = 7.1 RC7
+  Preparation, 7.2 Tables, 7.3 Annexures, 7.4 Charts. Clicking 6 opens 6.1.
+- Code: the validation package joined the Crop Estimates package — `m06_validation/service.py` →
+  `m06_estimates/validation.py`, `rules.py` → `validation_rules.py`, `page.py` → `page_validation.py`;
+  `m07_estimates/` → `m06_estimates/`, `m08_status_report/` → `m07_status_report/`; tests renamed
+  `test_m06_cotton.py`, `test_m06_estimates.py`, `test_m07_rc7.py`, `test_m07_report.py`.
+- Numbers in page titles, messages, docstrings, comments, `config.toml` comments, `show_module` targets, the
+  `done_log.csv` step keys (`6.1` – `6.5`; no done log existed yet in this installation) and the `SOURCE` labels
+  written to `All_Crops.csv` were renumbered in one pass (7.1 – 7.4 → 6.2 – 6.5, 8.x → 7.x, Module 6 → 6.1,
+  7 → 6, 8 → 7). The pass also hit three number values (column widths `8.4` in `ttest_sheets.py`, a `7.4` % S.E.
+  in a test); found by replaying it on the committed files and restored.
+- Kept: the artifact folders `a06_validation`, `a07_Estimates`, `a08_Generated_RC7` (existing data stays where it
+  is); README §8 rows keep the numbers of their time (note added above the table).
+
+**Files** `krishi_soft/modules/registry.py`, the moved / renamed packages and every module referring to them,
+`krishi_soft/core/paths.py`, `core/done_log.py`, `ui/*` comments, `config.toml`, `tools/make_status_report_model.py`,
+`tools/make_cotton_template.py`; tests (renamed files, `test_core.test_validation_is_the_first_crop_estimates_sub_module`);
+README.
+
+**Verification**: 85 tests pass. Screenshots on the real files (read only): left pane 6 Crop Estimates (6.1 – 6.5)
+and 7 Status Report (7.1 – 7.4), clicking 6 opens *Module 6.1 — Validate Schedules*, 6.2, 6.5, 7.1, 7.4 open.
+
+## 2026-12-04 — Output folders renamed after the module numbers; files moved (F50)
+
+**Request** (owner): rename the output folders and move the files accordingly (asked: file names stay as they
+are; folders named after the sub-module numbers).
+
+**Design** (README §2, §2.1, Modules 6.1, 6, 7, §8 F50)
+- `config.toml [artifacts]`: `validation = "a06_1_Validation"`, `estimates = "a06_2_Estimates"`,
+  `status_report = "a07_Status_Report"`. New `[artifacts_renamed]` (earlier name → key) read by `config.Settings.renamed`.
+- `core/paths.migrate_renamed_folders()`, called by `app.py` at start-up (messages to the log): renames a folder of
+  an earlier name to the current one; an empty current folder is replaced; when Windows refuses the folder rename
+  (here: "Access is denied" — a program held a handle in the folder, though neither the app nor Excel ran) the
+  files are moved one by one (`_move_contents`) and the emptied old folders removed; files in use or two filled
+  folders give a warning and nothing is overwritten. Other installations (the repo is public) are migrated the same
+  way on their next start.
+- Comments / docstrings naming the folders updated (`paths.py`, `data.py`, `store.py`, `rc7.py`).
+
+**Data moved** (this installation): `a06_validation` 17 files → `a06_1_Validation` (folder renamed);
+`a07_Estimates` 14 files → `a06_2_Estimates` and `a08_Generated_RC7` 4 files → `a07_Status_Report` (file by file,
+after the folder rename was refused); byte totals equal before and after; old folders removed. `a08_RC7/` (layout
+before 2026-12-01, not used by the app) left untouched.
+
+**Files** `config.toml`, `krishi_soft/config.py`, `krishi_soft/core/paths.py`, `app.py`, comments in
+`m06_estimates/data.py`, `store.py`, `m07_status_report/rc7.py`; tests `test_core.py`
+(`test_renamed_output_folders_are_moved_once`, `test_renamed_folder_moved_file_by_file_when_windows_refuses`);
+README.
+
+**Verification**: 87 tests pass; app pages open on the moved data (screenshots, read only).
+
+## 2026-12-04 — 7.4 Charts: 5-year yields typed on the screen, saved for Modules 6 and 7 (F51)
+
+**Request** (owner): in Charts a crop without data got no chart. Provide on the screen the entry of the 5-year yield
+estimates for every 2-digit crop code of the Master List; after entry, make the charts; save the 5-year yields in the
+corresponding CSV files so Estimate Preparation and Status Report pick them up next time.
+
+**Design** (README Module 7.4, 6.5, §8 F51, §9)
+- `m07_status_report/yields.py` (no tkinter): `load` → `YieldTable` (crops of the season from `inputs.context`, as
+  Annex-XXV; years oldest first; ICS = YIELD(PCT_SE) of the Pooled row, Combined for cotton; CES = `store.ces_of`;
+  ICS locked when computed — YIELD present and SOURCE not *entered in …*); `check` (typed text parsed with
+  6.3's `info.parse_with_se`: 1000, 1000(5.20), NA; every unreadable value listed, nothing saved; only changes
+  returned; locked ICS ignored); `save` (as 6.3 saves typed years: ICS → YIELD, PCT_SE, VARIANCE, SE with SOURCE
+  *entered in 7.4*; CES → CES_yield / CES_%SE of every estimate row of the crop; `store.update_crop_rows` into
+  All_Crops.csv of that year).
+- Storage = each year's `All_Crops.csv` because 6.3 (five-year table), 6.4 (previous year, `latest_ces`), 6.5 and
+  7.3 (`report.yield_rows`) already read the 5-year yields there — nothing new to wire up.
+- `charts.trends_of` builds the trends from `report.yield_rows` (the numbers of Annex-XXV) instead of reading
+  Annexures.xlsx; `read_trends` removed; Generate Charts no longer needs 7.3 first.
+- `ChartsPage`: grid of ICS / CES entry boxes (shaded = locked) under the tile, reloaded on season change and after
+  a run; Generate Charts = check → save → charts (`_SeasonPage` hooks `_before_run` / `_after_run`); a note when the
+  season's Annexures.xlsx predates the saved values.
+- `confidential.ready` counts only computed rows (a typed current-year yield must not enable 6.5).
+
+**Files** `krishi_soft/modules/m07_status_report/yields.py` (new), `charts.py`, `page_reports.py`,
+`m06_estimates/confidential.py`; tests `test_m07_report.py` (`test_charts_without_annexures_or_yields`,
+`test_typed_five_year_yields_saved_and_charted`; replaced `test_charts_need_annexures`); README.
+
+**Verification**: 88 tests pass. Screenshot of 7.4 on the real files (read only): 10 KHARIF crops, JOWAR's earlier
+years (typed in 6.3) filled, its 2025-26 ICS (6.4) shaded.
+
+## 2026-12-04 — 7.3 Annexures: Annex-XXV yields filled in / edited on the screen before the annexures (F52)
+
+**Request** (owner): Annex-XXV is prepared from these CSV files too; the user fills in or edits the values of each
+crop for 5 years first; after submitting, the annexures are prepared.
+
+**Design** (README Modules 7.3 / 7.4, §8 F52, §9)
+- `yields.py` generalised from (Pooled, CES) to the four Annex-XXV lines `Central, State, Pooled, CES`:
+  `YieldTable.values` / `locked` keyed by (crop_cd, year, line); `check(table, {(crop, year, line): text})`;
+  `save(table, changes, source)` — ICS lines to their own estimate row (Pooled → Combined for cotton), CES to every
+  estimate row of the crop incl. rows created in the same save (CES written last).
+- `page_reports._YieldsPage` (from the F51 Charts page): grid with one row per crop line and one column per year
+  (Annex-XXV's arrangement), check → save → make; `LINES`, `SOURCE`, `OTHER` per page. `AnnexuresPage` = all four
+  lines, `entered in 7.3`, then `report.generate_annexures`; `ChartsPage` = Pooled + CES, `entered in 7.4`, then
+  `charts.generate`. Each notes when the other workbook of the season predates the saved values.
+  `report.Report.saved` added for the status line.
+
+**Files** `krishi_soft/modules/m07_status_report/yields.py`, `page_reports.py`, `report.py`; tests
+`test_m07_report.py` (F51 test on the new API; `test_annexure_xxv_from_typed_central_state_pooled_ces`;
+`test_annexures_page_saves_typed_yields_then_generates` drives the 7.3 page in Tk: unreadable value refused with
+nothing saved, then saved + Annexures.xlsx, grid reloaded; 7.4 shows Pooled / CES only); README.
+
+**Verification**: 90 tests pass. Screenshots of 7.3 and 7.4 on the real files (read only): JOWAR's four lines with
+earlier years from 6.3 and the 2025-26 ICS from 6.4 shaded.
+
+## 2026-12-04 — No data entry on the Charts screen (F53)
+
+**Request** (owner): don't give data entry on the Charts screen, for uniformity of Annexures and Charts.
+
+**Design** (README Module 7.3 / 7.4, §8 F53, §9): `ChartsPage` is again a plain `_SeasonPage` (Generate Charts,
+Open file / folder, status) — the F51 / F52 grid stays only on 7.3 Annexures (`_YieldsPage`, `entered in 7.3`).
+`charts.generate` still reads the yields from each year's All_Crops.csv (F51), so the charts show exactly the
+values entered / estimated for Annex-XXV; its hints for crops without yields now point to 7.3. `ChartsResult.saved`
+removed; docstrings of `yields.py`, `confidential.ready` updated.
+
+**Files** `krishi_soft/modules/m07_status_report/page_reports.py`, `charts.py`, `yields.py`,
+`m06_estimates/confidential.py`; tests `test_m07_report.py`; README.
+
+**Verification**: 90 tests pass; screenshot of 7.4 on the real files: tile, Open file / folder and status only.
+
+## 2026-12-04 — 7.3 Annexures: four tabs for Annex-XVI, XVII, XVIII and XXV, values kept in CSV files (F54)
+
+**Request** (owner): the Annexures page only offered entry of Annex-XXV; provide 4 tabs to enter the values of
+Annex-XVI, XVII, XVIII and XXV — all prepared by hand from outside data — and save them in CSV files so next year
+they are not typed again but picked up from the saved files.
+
+**Design** (README Module 7.3, folder layout, `[files]`, §8 F54, §9)
+- `m07_status_report/annex_manual.py` (no tkinter): `FIELDS` per annexure; `load` → `ManualTable` (selected and
+  previous year — the two years of the sheets; values from `Annex_XVI.csv` / `Annex_XVII.csv` / `Annex_XVIII.csv`
+  of each year's status-report folder; agency default *सांख्यिकी STATISTICAL*); `check` (number, NA or empty; agency
+  any text; every unreadable value listed); `save` (rewrites only the touched season / crop rows of that year's file,
+  utf-8-sig, atomic); `fill` (writes the sheets: state line, titles with the years, season line, crop names, values,
+  XVII %age, XVIII `n (pct)`, XVI D:E merged; hides unused crop rows and the second-season blocks; warns over 10
+  crops in XVII).
+- Annex-XVII's estimated yield (% S.E.) under CES = the CES yield of Annex-XXV (All_Crops.csv): one value, one
+  shared `StringVar` on both tabs, written by `report.generate_annexures` from All_Crops.csv (NA kept).
+- Template: `tools/make_status_report_model.py` gets `MANUAL_OUT` (Annex-XVI / XVII / XVIII of `1Annexures(Bi).xlsx`,
+  layout only) before Annex-XIX in `status_annexures_template.xlsx`; the model JSON is unchanged (verified equal; the
+  model and Tables template files were restored byte-for-byte).
+- `page_reports.AnnexuresPage` replaces `_YieldsPage` + `AnnexuresPage`: `ttk.Notebook` with the four tabs (height
+  follows the selected tab), one `_before_run` checking both services, `_job` saving both then generating.
+- `config.toml [files]`: `annex_xvi_csv`, `annex_xvii_csv`, `annex_xviii_csv`; `paths.annex_input_file`.
+
+**Files** `krishi_soft/modules/m07_status_report/annex_manual.py` (new), `page_reports.py`, `report.py`;
+`krishi_soft/core/paths.py`, `config.toml`, `tools/make_status_report_model.py`,
+`resources/status_annexures_template.xlsx`; tests `test_m07_report.py`
+(`test_annex_xvi_xvii_xviii_saved_per_year_and_written`; the Tk page test now checks the four tabs and the shared CES
+box); README.
+
+**Verification**: 91 tests pass. Screenshots of the four tabs on the real files (read only, nothing written under
+`artifacts/`): XVI / XVIII two year rows, XVII 10 KHARIF crops with JOWAR's 2024-25 CES `NA` from All_Crops.csv,
+XXV as before.
+
+## 2026-12-04 — Annex-XVII: as many crop rows as the CES data has (F55)
+
+**Request** (owner): instead of 10 crop rows, there may be as many crops as in the CES data received from outside —
+let the user add as many rows as needed.
+
+**Design** (README Module 7.3, §8 F55)
+- `annex_manual.py`: Annex-XVII rows = Master List crops (key = crop code; CES yield shared with Annex-XXV) + added
+  rows (key `+1`, `+2` …; fields `CROP_NM` (year '') and `PLANNED`, `ANALYSED`, `CES_YIELD` per year).
+  `ManualTable.add_row`, `added`, `added_cd`; `load` turns every saved row of a crop outside this year's Master List
+  into an added row, matched across the two years by name; `check` refuses values without a crop name and a name
+  given twice (also against Master List names), parses the yield as 1000 / 1000(5.20) / NA; `save` rewrites the
+  season's XVII rows of both years when anything changed (Master List crops with a value, added rows with a name —
+  a cleared name drops the row); `xvii_rows` gives the sheet order.
+- Workbook: `insert_rows(ws, at, count, like)` inserts the rows past the 10th crop row formatted as that row and
+  moves merged cells, row heights / hidden flags and the print area below; the 10-crop warning is removed.
+- `AnnexuresPage`: added rows with a name box and ✕, **+ Add crop row** under the grid (the tab is rebuilt from its
+  `StringVar`s, so typed values stay); `self.entries` now points at the current boxes.
+
+**Files** `krishi_soft/modules/m07_status_report/annex_manual.py`, `page_reports.py`; tests `test_m07_report.py`
+(`test_annex_xvii_added_crop_rows`: 13 rows → 3 rows inserted with borders, second-season block shifted and hidden,
+print area to row 34, added row CES / NA, refusals, next-year pick-up, page ✕ / Add crop row); README.
+
+**Verification**: 92 tests pass; screenshot of the XVII tab on the real files with two rows added (not saved).

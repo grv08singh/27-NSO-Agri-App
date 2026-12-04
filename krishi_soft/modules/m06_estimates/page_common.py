@@ -1,4 +1,4 @@
-"""Shared UI of the Module 7 pages: the Season / Sample / Crop picker (the Module 6 selection panel), the view that draws a
+"""Shared UI of the Module 6 pages: the Season / Sample / Crop picker (the Module 6.1 selection panel), the view that draws a
 page's blocks (title, header fields, tables, notes — the same blocks are written to Excel) and the hand-over
 between sub-modules (the selection travels in app.est_ctx when a page's 'next' button is used)."""
 from __future__ import annotations
@@ -7,15 +7,17 @@ from tkinter import messagebox, ttk
 
 import pandas as pd
 
-from krishi_soft.modules.m07_estimates import data, selection
+from krishi_soft.core import paths
+from krishi_soft.modules.m06_estimates import data, selection
+from krishi_soft.ui.components import open_folder
 from krishi_soft.ui.tickgrid import TickGrid  # noqa: F401  (shared tick-box grid)
 from krishi_soft.ui.selection_panel import MANY, ONE, SelectionPanel
 from krishi_soft.ui.table import DataFrameTable
 from krishi_soft.ui.theme import FONT, P
 
-CODES, GROUP = "codes", "group"          # crop picker: several 4-digit codes (7.1) / one 2-digit crop (7.2 - 7.4)
-CROP_COLUMNS, CROP_ROWS = 3, 3           # crop-code tick boxes (7.1): columns, visible rows (then it scrolls)
-GROUP_COLUMNS = 2                        # 2-digit crop radio buttons (7.2 - 7.4): columns
+CODES, GROUP = "codes", "group"          # crop picker: several 4-digit codes (6.2) / one 2-digit crop (6.3 - 6.5)
+CROP_COLUMNS, CROP_ROWS = 3, 3           # crop-code tick boxes (6.2): columns, visible rows (then it scrolls)
+GROUP_COLUMNS = 2                        # 2-digit crop radio buttons (6.3 - 6.5): columns
 
 
 def get_ctx(app) -> dict:
@@ -27,15 +29,18 @@ def set_ctx(app, **values) -> None:
 
 
 class Picker(ttk.Frame):
-    """Season | Sample | Crop — the selection panel of Module 6 (ui/selection_panel); on arrival the first season is
+    """Season | Sample | Crop — the selection panel of Module 6.1 (ui/selection_panel); on arrival the first season is
     selected, its samples and crops are not.
-    CODES (7.1): sample tick boxes, crop-code tick boxes (4-digit; no Select All / Clear All — page_prepare shows only
+    CODES (6.2): sample tick boxes, crop-code tick boxes (4-digit; no Select All / Clear All — page_prepare shows only
     the ticked code's 2-digit crop).
-    GROUP (7.2): sample tick boxes, one 2-digit crop (radio buttons); without samples (7.3, 7.4): season and crop."""
+    GROUP (6.3): sample tick boxes, one 2-digit crop (radio buttons); without samples (6.4, 6.5): season and crop.
+    done_fn(season, season_name, samples, crop_values) -> the crops already done with unchanged inputs (F47): their
+    boxes are locked (update_done; called when the season or the samples change, and by the page after a run)."""
 
-    def __init__(self, master, crop_mode: str, with_samples: bool, on_change=None):
+    def __init__(self, master, crop_mode: str, with_samples: bool, on_change=None, done_fn=None):
         super().__init__(master)
-        self.crop_mode, self.on_change = crop_mode, on_change
+        self.crop_mode, self.on_change, self.done_fn = crop_mode, on_change, done_fn
+        self._samples_seen: tuple = ()
         self.season_names: dict[str, str] = {}
         self.crop_values: list[str] = []
         codes = crop_mode == CODES
@@ -71,13 +76,32 @@ class Picker(ttk.Frame):
                                   for r in table.to_dict("records")])
         else:
             groups = selection.crop_groups(self._st, self._yr, code) if code else []
-            groups = [g for g in groups if not selection.is_cotton(g[1])]   # cotton: all of Module 7 in 7.1
+            groups = [g for g in groups if not selection.is_cotton(g[1])]   # cotton: all of Module 6 in 6.2
             self.crop_values = [cd for cd, _nm, _codes in groups]
             self.panel.set_crops([(cd, f"{cd} · {nm}  ({', '.join(codes)})") for cd, nm, codes in groups])
+        self._samples_seen = tuple(self.samples())
+        self.update_done()
 
     def _changed(self) -> None:
+        if tuple(self.samples()) != self._samples_seen:          # other samples: other crops are done
+            self._samples_seen = tuple(self.samples())
+            self.update_done()
         if self.on_change:
             self.on_change()
+
+    def update_done(self) -> None:
+        """Lock the crops already done for this season (and samples) whose inputs have not changed (F47)."""
+        if self.done_fn is None or self.crop_grid is None:
+            return
+        code, name = self.season()
+        try:
+            done = self.done_fn(code, name, self.samples(), list(self.crop_values)) if code else set()
+        except (OSError, ValueError):
+            done = set()
+        self.crop_grid.set_locked(done)
+
+    def locked_selected(self) -> list[str]:
+        return self.crop_grid.locked_selected() if self.crop_grid is not None else []
 
     # ---------------------------------------------------------------- values
     def season(self) -> tuple[str, str]:
@@ -105,6 +129,24 @@ class Picker(ttk.Frame):
             self.panel.select_crops([ctx["crop_cd"]])
         elif self.crop_mode == CODES and ctx.get("crops"):
             self.panel.select_crops(ctx["crops"])
+
+
+def open_estimates_folder(state: str, year: str, season_name: str) -> None:
+    """'Open estimates folder' (always enabled, F47): the season's folder — the year's when no season is chosen —
+    made first when missing."""
+    folder = paths.estimates_dir(state, year, season_name) if season_name else paths.estimates_dir(state, year, "x").parent
+    open_folder(folder, create=True)
+
+
+def refuse_done(picker: Picker, status: ttk.Label, what: str) -> bool:
+    """A done crop is ticked (it stays ticked after its run): say so instead of running again (F47)."""
+    done = picker.locked_selected()
+    if not done:
+        return False
+    status.configure(style="StatusError.TLabel",
+                     text=f"{what} already done for {', '.join(done)} and its inputs have not changed since — pick "
+                          "another crop (it is enabled again when its input files change).")
+    return True
 
 
 def warn_not_validated(err: BaseException, status: ttk.Label | None = None) -> bool:

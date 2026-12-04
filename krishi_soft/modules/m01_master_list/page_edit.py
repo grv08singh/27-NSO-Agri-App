@@ -4,11 +4,12 @@ page's boxes (open_editor; owner, 2026-12-02, F45).
 State code dropdown (1.3 also a Season dropdown, F46) -> Submit (enabled once picked) -> the state's rows; picking a row puts it in the form
 below, 'Add new row' starts a blank one. Only the editable fields can be typed in; Save is enabled while the
 required fields are filled. Problems of a save (a key used by another row …) are shown in red under the form.
+Rows can be selected several at a time (Ctrl / Shift + click) and deleted after a confirmation (F47).
 """
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import ttk
+from tkinter import messagebox, ttk
 
 from krishi_soft.modules.m01_master_list import edit_info as ei
 from krishi_soft.ui.components import card
@@ -49,12 +50,15 @@ class _InfoEditPage(ModulePage):
         self.body = ttk.Frame(self)
         self.heading = ttk.Label(self.body, style="Section.TLabel")
         self.heading.pack(anchor="w", pady=(px(14), px(4)))
-        self.table = DataFrameTable(self.body, height=8, on_select=self._picked)
+        self.table = DataFrameTable(self.body, height=8, on_select=self._picked, multi=True)
         self.table.pack(fill="both", expand=True)
 
         bar = ttk.Frame(self.body)
         bar.pack(anchor="w", fill="x", pady=(px(10), px(4)))
         ttk.Button(bar, text="Add new row", command=self._new_row).pack(side="left")
+        self.delete_btn = ttk.Button(bar, text="Delete selected rows", style="Danger.TButton", state="disabled",
+                                     command=self._delete)
+        self.delete_btn.pack(side="left", padx=(px(8), 0))
         self.form_title = ttk.Label(bar, style="Sub.TLabel")
         self.form_title.pack(side="left", padx=px(14))
 
@@ -105,6 +109,9 @@ class _InfoEditPage(ModulePage):
     def save(self, values: dict) -> list[str]:
         raise NotImplementedError
 
+    def delete(self, picked: list[dict]) -> list[str]:
+        raise NotImplementedError
+
     def describe(self, values: dict) -> str:
         raise NotImplementedError
 
@@ -140,7 +147,14 @@ class _InfoEditPage(ModulePage):
         self.body.pack(fill="both", expand=True)
 
     def _picked(self, i: int | None) -> None:
+        n = len(self.table.selected_indices())
+        self.delete_btn.configure(state="normal" if n else "disabled",
+                                  text=f"Delete {n} selected row(s)" if n > 1 else "Delete selected rows")
         if i is None:
+            return
+        if n > 1:                                  # several rows: to delete, not to edit
+            self._clear_form()
+            self.form_title.configure(text=f"{n} rows selected — delete them, or pick one row to edit it")
             return
         r = self.table.df.iloc[i].to_dict()
         self.row, self.original = int(r[ei.ROW]), r
@@ -198,6 +212,28 @@ class _InfoEditPage(ModulePage):
         self.message.configure(style="StatusOk.TLabel",
                                text=f"Saved to {self.file_label}: {self.describe(values)}")
 
+    def _delete(self) -> None:
+        idx = self.table.selected_indices()
+        if not idx:
+            return
+        picked = [self.table.df.iloc[i].to_dict() for i in idx]
+        lines = [self.describe(r) for r in picked[:12]] + ([f"… and {len(picked) - 12} more"] if len(picked) > 12 else [])
+        if not messagebox.askyesno("Delete rows", f"Delete {len(picked)} row(s) from {self.file_label}?\n\n"
+                                   + "\n".join(f"•  {t}" for t in lines), icon="warning", parent=self):
+            return
+        try:
+            problems = self.delete(picked)
+        except ValueError as e:
+            problems = [str(e)]
+        if problems:
+            self.message.configure(style="StatusError.TLabel",
+                                   text="Not deleted:\n" + "\n".join(f"•  {p}" for p in problems))
+            return
+        self._load()
+        self._clear_form()
+        self.delete_btn.configure(state="disabled", text="Delete selected rows")
+        self.message.configure(style="StatusOk.TLabel", text=f"Deleted {len(picked)} row(s) from {self.file_label}.")
+
     def _select(self, row: int | None) -> None:
         hit = self.table.df.index[self.table.df[ei.ROW] == str(row)] if row is not None else []
         if len(hit):
@@ -240,6 +276,9 @@ class DistrictsPage(_InfoEditPage):
             return ei.save_district(values, self.row, self.original)
         except ValueError as e:
             return [str(e)]
+
+    def delete(self, picked):
+        return ei.delete_districts(picked)
 
     def describe(self, v):
         return f"STATE {v['STATE']} DIST {v['DIST'].zfill(2)} {v['DIST_NM']} (DIST_LGD {v['DIST_LGD']})"
@@ -300,6 +339,9 @@ class CropsPage(_InfoEditPage):
 
     def save(self, values):
         return ei.save_crop(values, self.row, self.original)
+
+    def delete(self, picked):
+        return ei.delete_crops(picked)
 
     def describe(self, v):
         return f"STATE {v['STATE']} SEASON {v['SEASON']} CROPCODE {v['CROPCODE']} {v['CROPNAME']}"

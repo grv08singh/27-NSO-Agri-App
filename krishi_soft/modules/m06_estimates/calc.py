@@ -1,4 +1,4 @@
-"""7.1 estimate calculation — an exact port of ESTIMATE.accdb (README §6, Module 7.1).
+"""6.2 estimate calculation — an exact port of ESTIMATE.accdb (README §6, Module 6.2).
 
 Access chain reproduced here (form / query / report names in brackets):
   harvested experiments: selection with INSPSTATE = 1       [central harvest -> estimate1, Query1 -> table query]

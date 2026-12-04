@@ -1,4 +1,4 @@
-"""7.1 for cotton: the tabs BD-Cotton_A, BD-Cotton_B, Prev_year_details, Calculations, Information Accompanying,
+"""6.2 for cotton: the tabs BD-Cotton_A, BD-Cotton_B, Prev_year_details, Calculations, Information Accompanying,
 T-test, Confidential — each drawn from its saved sheet (cotton_book.forms), each with NEXT. Prev_year_details NEXT
 saves the typed previous-year values to the files of those years and recalculates; the dates (Information
 Accompanying) and the remarks (Confidential) are saved with their NEXT / Save."""
@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from tkinter import ttk
 
-from krishi_soft.modules.m07_estimates import cotton, cotton_book as cb
+from krishi_soft.modules.m06_estimates import cotton, cotton_book as cb
 from krishi_soft.ui.components import show_error
 from krishi_soft.ui.form_grid import FormSheet, ScrollFrame
 

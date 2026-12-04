@@ -27,6 +27,22 @@ def input_files() -> list[Path]:
     return inbox.waiting(paths.import_schedules_dir(), paths.import_patterns("schedule"))
 
 
+def imported_schedules(state: str, year: str) -> pd.DataFrame:
+    """Sch20RC7 of the State + Year as imported (shown on arrival at Module 2, F47); newest TIMESTAMP first."""
+    df = repo.load_rc7(state, year)
+    if df.empty or "TIMESTAMP" not in df.columns:
+        return df
+    return df.sort_values("TIMESTAMP", ascending=False, kind="stable").reset_index(drop=True)
+
+
+def last_import(df: pd.DataFrame) -> str:
+    """The newest TIMESTAMP of the rows ('' when none)."""
+    if df.empty or "TIMESTAMP" not in df.columns:
+        return ""
+    stamps = [clean(t) for t in df["TIMESTAMP"] if clean(t)]
+    return max(stamps) if stamps else ""
+
+
 def _read(f: Path) -> dict[str, pd.DataFrame]:
     if f.suffix.lower() in (".mdb", ".accdb"):
         return read_mdb(f)
