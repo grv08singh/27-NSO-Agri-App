@@ -227,3 +227,9 @@ __marimo__/
 artifacts/*
 !artifacts/a00_common_db/
 logs/
+
+
+
+*.md
+.claude/
+.claude-sessions/
